@@ -131,7 +131,7 @@ const texts = (ctx) =>
 
 test('the timeline cuts wide after the last stare, then six clock-out cuts over 48 seconds', () => {
     assert.equal(E.ultraWide, E.hold, 'the wide cut follows the last stare');
-    assert.equal(E.credits, E.ultraWide + 1, 'one still second first');
+    assert.equal(E.credits, E.ultraWide + 3, 'three still seconds first');
     assert.equal(CREDIT_CUTS.end, 48);
     assert.equal(CREDITS_END, E.credits + 48);
     assert.equal(CREDITS_CLOSE, CREDITS_END, 'closes as the last cut ends');

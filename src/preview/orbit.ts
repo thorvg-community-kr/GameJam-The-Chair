@@ -244,8 +244,8 @@ export function orbitEpilogueScene(): PreviewScene {
         },
         { at: at(E.stare), label: '6a · Stare: over the backrest' },
         { at: at(E.stare + 0.8), label: '6b · Stare: over his head' },
-        { at: at(E.stare + 1.6), label: '6a · again (short)' },
-        { at: at(E.stare + 2), label: '6b · again, hold' },
+        { at: at(E.stare + 1.84), label: '6a · again (longer)' },
+        { at: at(E.stare + 3.19), label: '6b · again, longest hold' },
         {
             at: at(E.ultraWide),
             label: '7 · Ultra-wide: two dots above the earth',
