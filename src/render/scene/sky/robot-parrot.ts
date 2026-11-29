@@ -26,12 +26,15 @@ function chrome(
 function lensEye(
     ctx: RenderCtx,
     h: SkyHazard,
-    x: number,
-    y: number,
+    [x, y]: [number, number],
     r: number,
+    blur: boolean,
 ) {
     const pulse = 0.8 + Math.sin(h.spin * 0.55) * 0.2;
-    ctx.beginLayer({ key: `robot-eye-glow-${h.id}`, blur: r * ctx.scale });
+    // Without the blur the radial gradient alone gives the soft glow.
+    if (blur) {
+        ctx.beginLayer({ key: `robot-eye-glow-${h.id}`, blur: r * ctx.scale });
+    }
     ctx.ellipse(x, y, r * 2.6, r * 2.6, {
         c: ctx.radialFill(
             x,
@@ -45,7 +48,9 @@ function lensEye(
             pulse * 0.8,
         ),
     });
-    ctx.endLayer();
+    if (blur) {
+        ctx.endLayer();
+    }
     ctx.ellipse(x, y, r * 1.3, r * 1.3, {
         c: chrome(ctx, x - r, y - r, x + r, {
             y2: y + r,
@@ -81,7 +86,12 @@ const MIRROR: Stops = [
     [0.62, '#e8eef4'],
     [1, '#3a4452'],
 ];
-function dropletBody(ctx: RenderCtx, h: SkyHazard, gradient: Stops, eye = 4) {
+function dropletBody(
+    ctx: RenderCtx,
+    h: SkyHazard,
+    gradient: Stops,
+    { eye = 4, eyeBlur = true }: { eye?: number; eyeBlur?: boolean } = {},
+) {
     const flap = Math.sin(h.spin);
     const ripple = Math.sin(h.spin * 2.3) * 1.2;
     ctx.effectPath(
@@ -131,7 +141,7 @@ function dropletBody(ctx: RenderCtx, h: SkyHazard, gradient: Stops, eye = 4) {
             stops: gradient,
         }),
     );
-    lensEye(ctx, h, -14, -5, eye);
+    lensEye(ctx, h, [-14, -5], eye, eyeBlur);
     ctx.effectPath(
         [-2, -1],
         [
@@ -144,7 +154,7 @@ function dropletBody(ctx: RenderCtx, h: SkyHazard, gradient: Stops, eye = 4) {
         }),
     );
 }
-function blackChrome(ctx: RenderCtx, h: SkyHazard) {
+function blackChrome(ctx: RenderCtx, h: SkyHazard, eyeBlur: boolean) {
     const M: Stops = [
         [0, '#a8b2c0'],
         [0.22, '#2a2f38'],
@@ -152,7 +162,7 @@ function blackChrome(ctx: RenderCtx, h: SkyHazard) {
         [0.62, '#4a525f'],
         [1, '#07080a'],
     ];
-    dropletBody(ctx, h, M, 4.4);
+    dropletBody(ctx, h, M, { eye: 4.4, eyeBlur });
     const pulse = 0.55 + Math.sin(h.spin * 0.55) * 0.25;
     ctx.strokePath(
         [-22, -10],
@@ -177,18 +187,23 @@ function blackChrome(ctx: RenderCtx, h: SkyHazard) {
         { blend: 'add' },
     );
 }
+/**
+ * A stage 4 robot parrot. `eyeBlur` false draws the eye's glow as a plain
+ * radial gradient, for scenes that avoid blur passes (the end credits).
+ */
 export function robotParrotArt(
     ctx: RenderCtx,
     h: SkyHazard,
     robot: SkyRobot,
+    { eyeBlur = true }: { eyeBlur?: boolean } = {},
 ): void {
     ctx.ox = h.x;
     ctx.oy = h.y;
     ctx.localScale = 1.45;
     if (robot === 'liquid') {
-        dropletBody(ctx, h, MIRROR);
+        dropletBody(ctx, h, MIRROR, { eyeBlur });
     } else {
-        blackChrome(ctx, h);
+        blackChrome(ctx, h, eyeBlur);
     }
     ctx.ox = ctx.oy = ctx.rotation = 0;
     ctx.localScale = 1;

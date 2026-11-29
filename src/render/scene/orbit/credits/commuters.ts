@@ -154,7 +154,9 @@ const ART: Partial<Record<Message, Art>> = {
         draw: (k, f, s) =>
             // The white robot, as in stage 4 (#157).
             withGameArt(k, child(f, [0, 0], 0, 0.32), [0, 0], (ctx, at) =>
-                robotParrotArt(ctx, hazard(at, s * 12), 'liquid'),
+                robotParrotArt(ctx, hazard(at, s * 12), 'liquid', {
+                    eyeBlur: false,
+                }),
             ),
     },
     'credits.sfx.shutter': {

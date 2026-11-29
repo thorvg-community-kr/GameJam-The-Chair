@@ -645,6 +645,24 @@ test('the game Earth lights every city unless told which; told, only those', () 
     assert.equal(lit(draw({ cityGlow: [] })), 0, 'an empty map lights none');
 });
 
+test('cut ② never opens a blur pass, robot parrot eye included', () => {
+    const blurred = [];
+    for (let c = CREDIT_CUTS.coworkers; c < CREDIT_CUTS.playlist; c += 0.1) {
+        const { commands } = frame(creditAt(c));
+        const keys = commands
+            .filter(
+                (command) =>
+                    command.layer?.blur ||
+                    (command.layer?.motionBlur?.distance ?? 0) > 0,
+            )
+            .map((command) => command.layer.key);
+        if (keys.length) {
+            blurred.push(`${c.toFixed(1)}: ${[...new Set(keys)].join(', ')}`);
+        }
+    }
+    assert.deepEqual(blurred, []);
+});
+
 test('nobody stands on a floor: the office floats in zero-g', () => {
     for (const c of [COWORKER_BEATS.office, COWORKER_BEATS.sky]) {
         const fills = credits(creditAt(c)).commands.map((command) =>
