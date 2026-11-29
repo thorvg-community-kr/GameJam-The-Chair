@@ -15,6 +15,9 @@ const TRACK_URLS: Record<MusicTrack, string> = {
     stage4: stage4Url,
     stage5: stage5Url,
     ending: endingUrl,
+    // The credits reprise the stage 1-2 song on a voice of their own, so it
+    // starts from the top when the credits begin.
+    credits: stage12Url,
 };
 const VOLUME = 0.55;
 const DUCK_LEVELS: Record<MusicDuck, number> = {

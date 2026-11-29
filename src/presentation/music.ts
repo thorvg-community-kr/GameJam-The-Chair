@@ -3,7 +3,13 @@ import { CREDITS_TIMING, endingTime } from './credits';
 import type { GameSnapshot } from '../game/game';
 
 export type MusicTrack =
-    'start' | 'stage1-2' | 'stage3' | 'stage4' | 'stage5' | 'ending';
+    | 'start'
+    | 'stage1-2'
+    | 'stage3'
+    | 'stage4'
+    | 'stage5'
+    | 'ending'
+    | 'credits';
 
 const STAGE_TRACKS = {
     1: 'stage1-2',
@@ -36,8 +42,11 @@ export function musicTrack(
     }
     const ending = endingTime(state);
     if (ending !== null) {
+        if (ending < CREDITS_TIMING.from) {
+            return 'ending';
+        }
         // Fade out so the music is gone as the last credit leaves.
-        return ending < CREDITS_TIMING.end - MUSIC_FADE ? 'ending' : null;
+        return ending < CREDITS_TIMING.end - MUSIC_FADE ? 'credits' : null;
     }
     return STAGE_TRACKS[state.stage];
 }
