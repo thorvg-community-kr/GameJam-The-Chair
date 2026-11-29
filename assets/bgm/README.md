@@ -9,6 +9,6 @@ Every track is encoded as 80 kbps AAC (`.m4a`) so it plays in every browser. `sr
 | `stage3.m4a` | Stage 3 | Sunset Walk | KiluaBoy | [OpenGameArt](https://opengameart.org/content/sunset-walk-ambient-quiet-sweet-loop) | CC0 |
 | `stage4.m4a` | Stage 4 | Once Upon a Time | TAD | [OpenGameArt](https://opengameart.org/content/once-upon-a-time-loop) | CC0 |
 | `stage5.m4a` | Stage 5 | Synthwave House Loop | Fupi | [OpenGameArt](https://opengameart.org/content/synthwave-house-loop) | CC0 |
-| `ending.m4a` | Stage 5 ending and epilogue | Ending theme | Source unknown, to be confirmed | Source unknown, to be confirmed | To be confirmed |
+| `ending.m4a` | Stage 5 ending and epilogue | Up in the Sky | Memoraphile (You're Perfect Studio) | [OpenGameArt](https://opengameart.org/content/up-in-the-sky) | CC0 |
 
-The end credits play `stage1-2.m4a` (Two Left Socks) again from its start, as a separate `credits` track. When the ending theme's source is confirmed, fill in its `author` in `CREDITS.music` and update this table.
+The end credits play `stage1-2.m4a` (Two Left Socks) again from its start, as a separate `credits` track.

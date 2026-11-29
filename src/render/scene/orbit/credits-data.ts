@@ -94,8 +94,8 @@ export const CREDITS: Credits = {
         },
         {
             stage: 'END',
-            title: 'Ending theme',
-            author: null,
+            title: 'Up in the Sky',
+            author: 'Memoraphile',
             source: OGA,
             licence: CC0,
         },

@@ -188,7 +188,7 @@ test('the credits data names the team, the music, every sound source, the fonts 
             ['3', 'Sunset Walk', 'KiluaBoy'],
             ['4', 'Once Upon a Time', 'TAD'],
             ['5', 'Synthwave House Loop', 'Fupi'],
-            ['END', 'Ending theme', null],
+            ['END', 'Up in the Sky', 'Memoraphile'],
             ['CREDITS', 'Two Left Socks', 'congusbongus'],
         ],
     );
@@ -492,7 +492,7 @@ test('the playlist lists every stage, the unknown ending theme, then the credits
             const playing = lines.find((text) => text.content === reprise);
             assert.ok(playing, 'the credits row');
             assert.ok(Math.abs(playing.y - rows.at(-1)) < 1, 'is last');
-            assert.ok(lines.some((text) => text.content === 'Ending theme'));
+            assert.ok(lines.some((text) => text.content === 'Up in the Sky'));
             const bar = ctx.commands.find(
                 (command) =>
                     command.kind === 'path' &&
