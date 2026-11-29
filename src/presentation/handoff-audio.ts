@@ -1,3 +1,4 @@
+import { creditsAudio } from './credits-audio';
 import { ORBIT_ENDING, orbitEnding } from '../render/scene/orbit/ending';
 
 import type { SceneAudio, SoundCue } from './audio-types';
@@ -90,4 +91,5 @@ export function handoffAudio(
     attendance(next, audio);
     networkLost(prev, next, audio);
     epilogue(prev, next, audio);
+    creditsAudio(prev, next, audio);
 }

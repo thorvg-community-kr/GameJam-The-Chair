@@ -27,7 +27,7 @@ const KEYS = [
 const keysWith = (...prefixes) =>
     KEYS.filter((key) => prefixes.some((prefix) => key.startsWith(prefix)));
 const ROLES = {
-    [SIGN_FONT]: keysWith('copier.', 'opening.', 'button.start'),
+    [SIGN_FONT]: keysWith('copier.', 'opening.', 'button.start', 'credits.'),
     [LABEL_FONT]: keysWith(
         'world.',
         'interact.',
@@ -45,6 +45,7 @@ const ROLES = {
         'npc.',
         'person.',
         'orbit.',
+        'credits.',
     ),
 };
 test('every font subset carries the glyphs of the copy it draws in both languages', () => {

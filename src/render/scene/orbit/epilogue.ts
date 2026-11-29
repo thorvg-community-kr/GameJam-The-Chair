@@ -1,4 +1,4 @@
-import { drawCredits } from './credits';
+import { creditCut, creditsKeepSpecks, drawCredits } from './credits';
 import { earthHorizonDip, earthSkyBottom, orbitEarth } from './earth';
 import { endingLaptopScreen, endingNebula } from './ending';
 import { ORBIT_ENDING } from './ending-timeline';
@@ -100,31 +100,6 @@ function impactStar(ctx: RenderCtx, at: Vector, k: number) {
         { kind: 'path', points: star(r * 0.55, 0.3), fill: '#ffffff', layer },
     );
 }
-/** Three quick strokes behind his head as he flinches away. */
-function flinchLines(ctx: RenderCtx, at: Vector, k: number) {
-    const size = ctx.clamp(ctx.H * 0.03, 8, 22);
-    const out = smooth(k);
-    const layer = { key: 'epilogue-flinch', opacity: 1 - out };
-    for (const [dy, length] of [
-        [-0.7, 0.8],
-        [0, 1],
-        [0.7, 0.8],
-    ]) {
-        const y = at[1] + dy * size;
-        const x0 = at[0] - size * (0.4 + out * 0.4);
-        ctx.commands.push({
-            kind: 'path',
-            points: [
-                [x0, y],
-                [x0 - size * length, y + dy * size * 0.35],
-            ],
-            open: true,
-            fill: null,
-            stroke: { width: size * 0.16, color: '#ffb347', cap: 'round' },
-            layer,
-        });
-    }
-}
 function puff(view: SkyProjection, at: Point3, k: number) {
     for (let i = 0; i < 3; i++) {
         const spread = 4 + 16 * k;
@@ -163,6 +138,11 @@ export function drawEpilogue(
         distance: shot.distance,
         eyeY: 15 + shot.lift,
     });
+    // During the credits each cut stages its own figures over the same earth.
+    const figures =
+        !creditCut(ending.t) || creditsKeepSpecks(ending.t)
+            ? stage.figures
+            : [];
     const [fx, fy, fz] = shot.focus;
     const toFocus = ([x, y, z]: Point3): Point3 => [
         x - fx,
@@ -175,7 +155,7 @@ export function drawEpilogue(
         distance: shot.distance,
         eyeY: 15 + shot.lift,
     });
-    stage.figures.forEach((pose, i) => {
+    figures.forEach((pose, i) => {
         const view =
             i === stage.front ? placedProjection(near, toFocus) : world;
         endingChair(view, 0, 0, 0, {
@@ -202,9 +182,6 @@ export function drawEpilogue(
     }
     if (stage.star) {
         impactStar(ctx, world.project(stage.star.at), stage.star.k);
-    }
-    if (stage.flinch) {
-        flinchLines(ctx, world.project(stage.flinch.at), stage.flinch.k);
     }
     if (ending.epilogue.cut === 'wide') {
         drawCredits(ctx, ending.t);
