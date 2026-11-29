@@ -6,24 +6,24 @@ Run `python3 scripts/prepare-sfx.py` from the repository root with Python 3 and 
 
 ## Sources
 
-All 14 recordings in `source/` are CC0. The in-game end credits list the same authors (`src/render/scene/orbit/credits-data.ts`).
+All 14 recordings in `source/` are CC0. The in-game end credits list the same authors, or the page title where the site made the sound (`src/render/scene/orbit/credits-data.ts`).
 
 | Source file | Used for | Author and source |
 |---|---|---|
 | `copier.mp3` | Copier | [Noetech, Freesound](https://freesound.org/people/Noetech/sounds/551186/) |
 | `paper.mp3` | Paper | [waterboy920, Freesound](https://freesound.org/people/waterboy920/sounds/67034/) |
 | `water.mp3` | Water spill | [LPA134, Freesound](https://freesound.org/people/LPA134/sounds/329513/) |
-| `keyboard.mp3` | Typing | [SFXMint office keyboard 63](https://sfxmint.com/sounds/office-keyboard-63) |
+| `keyboard.mp3` | Typing | [Laptop Soft Keyboard Typing 63, SFXMint](https://sfxmint.com/sounds/office-keyboard-63) |
 | `chair.mp3` | Chair wheels | [SpliceSound, Freesound](https://freesound.org/people/SpliceSound/sounds/369871/) |
-| `ringing.mp3` | Chime | [SFXMint UI chime 75](https://sfxmint.com/sounds/ui-chime-75) |
+| `ringing.mp3` | Chime | [Positive Notification Chime 75, SFXMint](https://sfxmint.com/sounds/ui-chime-75) |
 | `click.mp3` | Click, shutter | [Flem0527, Freesound](https://freesound.org/people/Flem0527/sounds/629979/) |
 | `wind.mp3` | Wind | [sqeeeek, Freesound](https://freesound.org/people/sqeeeek/sounds/381853/) |
 | `bird.mp3` | Bird wings | [IENBA, Freesound](https://freesound.org/people/IENBA/sounds/832945/) |
-| `parrot.mp3` | Parrot squawk | [SFXMint parrot squawk 04](https://sfxmint.com/sounds/parrot-squawk-04) |
-| `door-close.mp3` | Door | [SFXMint door close 15](https://sfxmint.com/sounds/door-close-15) |
-| `impact.mp3` | Thud | [SFXMint impact thud 82](https://sfxmint.com/sounds/impact-thud-82) |
-| `access.mp3` | Checkpoint | [SFXMint access granted 01](https://sfxmint.com/sounds/access-granted-01) |
-| `ui-error.wav` | Fail buzz | [Mildly Useless error buzz](https://mildlyuseless.com/res/ui-error-buzz) |
+| `parrot.mp3` | Parrot squawk | [Loud Parrot Squawk 04, SFXMint](https://sfxmint.com/sounds/parrot-squawk-04) |
+| `door-close.mp3` | Door | [Soft Latch Door Closing 15, SFXMint](https://sfxmint.com/sounds/door-close-15) |
+| `impact.mp3` | Thud | [Dull Wall Thud 82, SFXMint](https://sfxmint.com/sounds/impact-thud-82) |
+| `access.mp3` | Checkpoint | [Keycard Swipe Access Granted 01, SFXMint](https://sfxmint.com/sounds/access-granted-01) |
+| `ui-error.wav` | Fail buzz | [Error Buzz, Mildly Useless](https://mildlyuseless.com/res/ui-error-buzz) |
 
 Licences: [Freesound CC0](https://creativecommons.org/publicdomain/zero/1.0/), [SFXMint license](https://sfxmint.com/license), [Mildly Useless license](https://mildlyuseless.com/res/license).
 

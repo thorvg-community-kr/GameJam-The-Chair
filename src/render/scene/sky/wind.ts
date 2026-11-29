@@ -448,7 +448,8 @@ function lovebirdDetails(h: SkyHazard, ctx: RenderCtx, appearance: Lovebird) {
     }
     return flap;
 }
-function bird(ctx: RenderCtx, h: SkyHazard) {
+/** A stage 4 bird: a robot, a lovebird or a macaw, picked by the hazard. */
+export function skyBird(ctx: RenderCtx, h: SkyHazard): void {
     if (h.robot) {
         robotParrotArt(ctx, h, h.robot);
         return;
@@ -481,7 +482,7 @@ export function skyHazardsArt(ctx: RenderCtx): void {
     );
     for (const h of visible) {
         if (h.kind === 'bird') {
-            bird(ctx, h);
+            skyBird(ctx, h);
         }
     }
 }

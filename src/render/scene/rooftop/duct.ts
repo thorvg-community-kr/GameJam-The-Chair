@@ -959,7 +959,8 @@ export function rooftopVents(ctx: RenderCtx): void {
         });
     }
 }
-function ventGrille(
+/** One rooftop vent grille; its lamp lights while it warns or blows. */
+export function ventGrille(
     ctx: RenderCtx,
     x: number,
     y: number,
@@ -967,7 +968,7 @@ function ventGrille(
         kind: string;
         age: number;
     },
-) {
+): void {
     ctx.polygon(
         [
             [x, y - 30],

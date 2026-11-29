@@ -644,10 +644,16 @@ export function orbitEarth(
         strength,
         night,
         spin = 0,
+        cityGlow,
     }: {
         strength: number;
         night: number;
         spin?: number;
+        /**
+         * Brightness 0..1 of each city light by its index; absent, every
+         * city shines. The credits light them one by one.
+         */
+        cityGlow?: readonly number[];
     },
 ): Vector | undefined {
     if (strength <= 0) {
@@ -686,7 +692,7 @@ export function orbitEarth(
                 layer: surface,
             });
         }
-        orbitEarthLights(strength * night, view, ctx);
+        orbitEarthLights(strength * night, view, ctx, cityGlow);
     }
     return orbitEarthDetails2(horizon, ctx, middle, strength);
 }
@@ -695,17 +701,22 @@ export function orbitEarth(
 // it skips three offscreen compositing passes. Lights fade out towards the
 // horizon so their glow never spills past the limb without the ground clip.
 const LIGHT_FADE = 0.12;
-function orbitEarthLights(glow: number, view: EarthView, ctx: RenderCtx) {
+function orbitEarthLights(
+    glow: number,
+    view: EarthView,
+    ctx: RenderCtx,
+    cityGlow?: readonly number[],
+) {
     if (glow < 0.03) {
         return;
     }
     const layer = { key: 'orbit-earth-lights' };
-    for (const { at, size } of CITY_POINTS) {
+    for (const [i, { at, size }] of CITY_POINTS.entries()) {
         if (!view.visible(at)) {
             continue;
         }
         const fade = Math.min(1, view.rise(at) / LIGHT_FADE);
-        const k = glow * fade;
+        const k = glow * fade * (cityGlow ? (cityGlow[i] ?? 0) : 1);
         if (k < 0.03) {
             continue;
         }
@@ -743,6 +754,41 @@ function orbitEarthLights(glow: number, view: EarthView, ctx: RenderCtx) {
             layer,
         });
     }
+}
+/**
+ * Only the city lights of `orbitEarth`'s night side, drawn the same way, for
+ * scenes that layer things between the ground and its lights.
+ */
+export function orbitEarthCityLights(
+    ctx: RenderCtx,
+    travel: number,
+    camera: EarthCamera,
+    {
+        yaw = 0,
+        spin = 0,
+        cityGlow,
+    }: { yaw?: number; spin?: number; cityGlow?: readonly number[] },
+): void {
+    orbitEarthLights(1, earthView(travel, yaw, camera, spin), ctx, cityGlow);
+}
+/** Number of cities `orbitEarth` can light. */
+export const EARTH_CITY_COUNT = CITY_POINTS.length;
+/**
+ * Where each city light lands on screen for a camera, and how far it is
+ * above the horizon (0 at the limb, 1 straight below the eye).
+ */
+export function earthCities(
+    travel: number,
+    camera: EarthCamera,
+    yaw = 0,
+    spin = 0,
+): Array<{ at: Vector; visible: boolean; rise: number }> {
+    const view = earthView(travel, yaw, camera, spin);
+    return CITY_POINTS.map(({ at }) => ({
+        at: view.project(at),
+        visible: view.visible(at),
+        rise: view.rise(at),
+    }));
 }
 function orbitEarthDetails3(
     ctx: RenderCtx,

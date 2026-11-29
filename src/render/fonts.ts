@@ -9,5 +9,6 @@ export type FontName =
 export const fontCss = (font: string, size: number): string =>
     `${size}px "${font}",system-ui,sans-serif`;
 
+/** None of the three source fonts carry these, so they fall back to ASCII. */
 export const fitGlyphs = (content: string): string =>
-    content.replace(/…/g, '...').replace(/·/g, '.');
+    content.replace(/…/g, '...').replace(/·/g, '.').replace(/—/g, '-');

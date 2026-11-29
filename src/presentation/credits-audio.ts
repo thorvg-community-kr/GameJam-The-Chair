@@ -1,6 +1,7 @@
 import { BADGE_BEATS, CHAIR_BEATS } from '../render/scene/orbit/credits/badges';
 import { CLOCKOUT_BEATS } from '../render/scene/orbit/credits/clockout';
 import {
+    COWORKER_LAMPS_OFF,
     COWORKER_SOUNDS,
     COWORKER_TAPS,
 } from '../render/scene/orbit/credits/coworkers';
@@ -49,6 +50,11 @@ const CUES: Cue[] = [
             cue: { name: COWORKER_SOUNDS[object], gain: 0.42, rate: 1.15 },
         },
     ]),
+    // Each wave done, a lobby lamp clicks off, quietly.
+    ...COWORKER_LAMPS_OFF.map((at) => ({
+        at,
+        cue: { name: 'click' as const, gain: 0.22, rate: 1.2 },
+    })),
     ...FONT_BEATS.lightsOff.map((at) => ({
         at,
         cue: { name: 'click' as const, gain: 0.3, rate: 1.4 },

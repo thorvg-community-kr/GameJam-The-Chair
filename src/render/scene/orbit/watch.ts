@@ -11,7 +11,7 @@ import { seeded } from '../shared/cloud-art';
 import type { SkyRobot } from '../../../game/stages/sky/data';
 import type { RenderCtx } from '../../context';
 import type { DrawCommand, LayerSpec } from '../../types';
-import type { CctvKind } from '../shared/cctv-models';
+import type { CctvKind, Place } from '../shared/cctv-models';
 import type { Point3, SkyProjection } from '../shared/projection';
 export type RoutePoint = (x: number, y: number, z: number) => Point3;
 type Spot = {
@@ -177,22 +177,8 @@ function floating(
     );
     return [{ at: lamp, state, rec }];
 }
-function satellite(
-    view: SkyProjection,
-    point: RoutePoint,
-    at: {
-        x: number;
-        y: number;
-        z: number;
-    },
-    travel: number,
-    t: number,
-): Lamp {
-    const { x, y, z } = at;
-    const place = placer(
-        point(x, y + Math.sin(t * 0.7) * 12, z),
-        aim(0, 1) + Math.sin(t * 0.4) * 0.08,
-    );
+/** The satellite's body, dish and solar wings; also drifts behind the credits. */
+export function satelliteModel(view: SkyProjection, place: Place): void {
     view.profile(
         [
             [-24, -30],
@@ -224,6 +210,24 @@ function satellite(
     }
     view.oval(place([0, -16, 29]), [9, 9, 3], '#27344d');
     view.oval(place([2, -13, 30]), [3, 3, 1], '#7d9fbb');
+}
+function satellite(
+    view: SkyProjection,
+    point: RoutePoint,
+    at: {
+        x: number;
+        y: number;
+        z: number;
+    },
+    travel: number,
+    t: number,
+): Lamp {
+    const { x, y, z } = at;
+    const place = placer(
+        point(x, y + Math.sin(t * 0.7) * 12, z),
+        aim(0, 1) + Math.sin(t * 0.4) * 0.08,
+    );
+    satelliteModel(view, place);
     const state = cctvLamp(z - travel, t);
     const lamp = place([-18, 22, 29]);
     const rec = recording(t, z);

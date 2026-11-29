@@ -434,6 +434,86 @@ export function note(
     );
 }
 
+/** A small speaker drawn as vectors, for "this is a sound". */
+export function speaker(
+    k: Kit,
+    f: Frame,
+    [x, y, size]: [number, number, number],
+    color: string,
+    { opacity = 1, ...opts }: ShapeOptions & { opacity?: number } = {},
+): void {
+    const c = alpha(color, opacity);
+    const u = size / 10;
+    shape(
+        k,
+        f,
+        [
+            [x - 5 * u, y - 2 * u],
+            [x - 2.5 * u, y - 2 * u],
+            [x + 1 * u, y - 4.5 * u],
+            [x + 1 * u, y + 4.5 * u],
+            [x - 2.5 * u, y + 2 * u],
+            [x - 5 * u, y + 2 * u],
+        ],
+        c,
+        opts,
+    );
+    shape(
+        k,
+        f,
+        Array.from({ length: 5 }, (_, i): Vector => {
+            const a = -0.8 + (i / 4) * 1.6;
+            return [x + 2.5 * u + Math.cos(a) * 3 * u, y + Math.sin(a) * 3 * u];
+        }),
+        null,
+        {
+            ...opts,
+            open: true,
+            stroke: { width: 0.9 * u, color: c, cap: 'round' },
+        },
+    );
+}
+
+/**
+ * Three sound-wave arcs rippling out to the right, no text: `grow` 0..1 runs
+ * them out and fades them, the outer ones a beat behind.
+ */
+export function soundRipple(
+    k: Kit,
+    f: Frame,
+    grow: number,
+    {
+        color,
+        ...opts
+    }: Omit<ShapeOptions, 'stroke' | 'open'> & { color: string },
+): void {
+    for (let j = 0; j < 3; j++) {
+        const g = clamp01((grow - j * 0.15) / 0.7);
+        if (g <= 0 || g >= 1) {
+            continue;
+        }
+        const r = 3 + j * 3 + 4 * g;
+        shape(
+            k,
+            f,
+            Array.from({ length: 7 }, (_, i): Vector => {
+                const a = -0.75 + (i / 6) * 1.5;
+                return [Math.cos(a) * r, Math.sin(a) * r];
+            }),
+            null,
+            {
+                ...opts,
+                open: true,
+                stroke: {
+                    width: 1.3,
+                    color: alpha(color, Math.sin(Math.PI * g)),
+                    cap: 'round',
+                },
+            },
+        );
+    }
+}
+
 /** A spiky comic burst behind a "bang". */
 export function burst(
     k: Kit,

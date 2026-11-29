@@ -9,7 +9,18 @@ const {
     ORBIT_ENDING,
     STAGE_FIVE,
     CREDITS,
+    soundHolder,
+    soundTag,
+    HOME_CITIES,
+    orbitEarth,
+    earthHorizonDip,
+    EARTH_CITY_COUNT,
     COWORKER_TAPS,
+    COWORKER_BEATS,
+    COWORKER_LIGHTS,
+    COWORKER_LAMPS_OFF,
+    commuterFlies,
+    ART,
     CREDIT_CUTS,
     CREDITS_END,
     CREDITS_CLOSE,
@@ -42,8 +53,21 @@ const {
 } = await loadSource(`
     export { ORBIT_ENDING } from './src/render/scene/orbit/ending-timeline';
     export { STAGE_FIVE } from './src/game/stages/orbit/data';
-    export { CREDITS } from './src/render/scene/orbit/credits-data';
-    export { COWORKER_TAPS } from './src/render/scene/orbit/credits/coworkers';
+    export { CREDITS, soundHolder, soundTag } from './src/render/scene/orbit/credits-data';
+    export { HOME_CITIES } from './src/render/scene/orbit/credits/scenery';
+    export {
+        orbitEarth,
+        earthHorizonDip,
+        EARTH_CITY_COUNT,
+    } from './src/render/scene/orbit/earth';
+    export {
+        COWORKER_TAPS,
+        COWORKER_BEATS,
+        COWORKER_LIGHTS,
+        COWORKER_LAMPS_OFF,
+    } from './src/render/scene/orbit/credits/coworkers';
+    export { commuterFlies } from './src/render/scene/orbit/credits/commuters';
+    export { ART } from './src/render/art';
     export {
         CREDIT_CUTS,
         CREDITS_END,
@@ -124,6 +148,8 @@ function credits(t, options) {
     drawCredits(ctx, t);
     return ctx;
 }
+/** Text as the renderer draws it; no font carries an em dash. */
+const drawn = (content) => content.replace(/—/g, '-');
 const texts = (ctx) =>
     ctx.commands
         .filter((command) => command.kind === 'text')
@@ -202,9 +228,48 @@ test('the credits data names the team, the music, every sound source, the fonts 
     assert.ok(CREDITS.sounds.every((sound) => sound.licence === 'CC0'));
     assert.ok(
         CREDITS.sounds.every(
-            (sound) => sound.object && sound.author && sound.site && sound.wave,
+            (sound) =>
+                sound.object &&
+                sound.says &&
+                soundHolder(sound) &&
+                sound.site &&
+                sound.wave,
         ),
     );
+    assert.deepEqual(
+        CREDITS.sounds.map((sound) => [soundHolder(sound), soundTag(sound)]),
+        [
+            ['Noetech', 'Freesound'],
+            ['waterboy920', 'Freesound'],
+            ['LPA134', 'Freesound'],
+            ['Laptop Soft Keyboard Typing 63', 'SFXMint'],
+            ['SpliceSound', 'Freesound'],
+            ['Positive Notification Chime 75', 'SFXMint'],
+            ['Soft Latch Door Closing 15', 'SFXMint'],
+            ['Dull Wall Thud 82', 'SFXMint'],
+            ['sqeeeek', 'Freesound'],
+            ['IENBA', 'Freesound'],
+            ['Loud Parrot Squawk 04', 'SFXMint'],
+            ['Flem0527', 'Freesound'],
+            ['Error Buzz', 'Mildly Useless'],
+            ['Keycard Swipe Access Granted 01', 'SFXMint'],
+        ],
+        'a recordist where there is one, else the page title with its number',
+    );
+    for (const sound of CREDITS.sounds) {
+        assert.ok(
+            !soundTag(sound).startsWith(soundHolder(sound)),
+            `${soundHolder(sound)} is not repeated by its tag`,
+        );
+        if (sound.number) {
+            assert.equal(
+                `${soundHolder(sound)} ${soundTag(sound)}`.split(sound.number)
+                    .length,
+                2,
+                `${sound.number} is shown once`,
+            );
+        }
+    }
     const waves = CREDITS.sounds.map((sound) => sound.wave);
     const order = ['office', 'building', 'sky', 'reader'];
     assert.deepEqual(
@@ -245,8 +310,9 @@ test('every cut is a pure function of ending time and shows its credits in both 
         for (const [i, tap] of COWORKER_TAPS.entries()) {
             const sound = CREDITS.sounds[i];
             const reader = shown(creditAt(tap.at + 0.1));
-            assert.ok(reader.includes(sound.author), sound.author);
+            assert.ok(reader.includes(soundHolder(sound)), soundHolder(sound));
             assert.ok(reader.includes(translate(sound.object, locale)));
+            assert.ok(reader.includes(drawn(translate(sound.says, locale))));
         }
         const exit = shown(at('coworkers', 1.5));
         assert.ok(exit.includes(translate('credits.allCc0', locale)));
@@ -411,29 +477,298 @@ test('every source taps the reader once, in game order, and the reader clocks it
             shown.push(name.content);
         }
     }
+    const names = CREDITS.sounds.map((sound) => translate(sound.object, 'en'));
     assert.deepEqual(
         shown,
-        CREDITS.sounds.map((sound) => translate(sound.object, 'en')),
-        'each once, in order',
+        [
+            translate('credits.tapToLeave', 'en'),
+            ...names.slice(0, -1),
+            translate('credits.readerBye', 'en'),
+            names.at(-1),
+        ],
+        'asks for a card, reads each once in order, says goodbye, then itself',
     );
     assert.deepEqual(
-        readerLines(creditAt(from + 12.5)),
+        readerLines(creditAt(COWORKER_BEATS.bow)),
         [],
         'the reader has gone before the bow',
     );
 });
 
-test('the longest credit fits the reader screen on phones and desktops', () => {
-    const fail = CREDITS.sounds.findIndex(
-        (sound) => sound.author === 'Mildly Useless',
+test('the reader screen reads as one sentence: sound and noise, who to credit, where from', () => {
+    for (const locale of ['en', 'ko']) {
+        for (const [i, tap] of COWORKER_TAPS.entries()) {
+            const sound = CREDITS.sounds[i];
+            const lines = readerLines(creditAt(tap.at + 0.2), { locale });
+            assert.deepEqual(
+                lines.map((text) => text.content),
+                [
+                    translate(sound.object, locale),
+                    drawn(translate(sound.says, locale)),
+                    soundHolder(sound),
+                    soundTag(sound),
+                ],
+                `${sound.object} in ${locale}`,
+            );
+            const [name, says, holder, tag] = lines;
+            assert.equal(name.y, says.y, 'sound and noise share line 1');
+            assert.notEqual(says.fill, name.fill, 'the noise is coloured');
+            assert.ok(name.y < holder.y && holder.y < tag.y, 'three lines');
+            assert.ok(holder.size > name.size, 'line 2 is the big one');
+            assert.ok(holder.size > tag.size);
+            assert.equal(holder.fill, '#ffffff');
+        }
+        const idle = readerLines(creditAt(COWORKER_BEATS.idle), { locale });
+        assert.deepEqual(
+            idle.map((text) => text.content),
+            [translate('credits.tapToLeave', locale)],
+            'no empty screen before the first tap',
+        );
+        const blink = [0, 0.1, 0.2, 0.3, 0.4, 0.5].map(
+            (d) =>
+                readerLines(creditAt(COWORKER_BEATS.idle + d), { locale })[0]
+                    .opacity ?? 1,
+        );
+        assert.ok(new Set(blink).size > 1, 'the prompt blinks');
+        assert.deepEqual(
+            readerLines(creditAt(COWORKER_BEATS.reader - 0.1), {
+                locale,
+            }).map((text) => text.content),
+            [translate('credits.readerBye', locale)],
+            'a goodbye just before it clocks itself out',
+        );
+    }
+});
+
+test('every coworker clocks out drawn by its own in-game renderer, and the birds fly', () => {
+    // A colour only that object's game renderer paints.
+    const signature = {
+        'credits.sfx.copier': '#c6c9bf',
+        'credits.sfx.paper': ART.palette.paper,
+        'credits.sfx.water': '#c0a775',
+        'credits.sfx.typing': '#465b79',
+        'credits.sfx.chair': '#3f4650',
+        'credits.sfx.chime': '#536b77',
+        'credits.sfx.door': '#d8d6bf',
+        'credits.sfx.impact': '#725f50',
+        'credits.sfx.wind': '#9fabb9',
+        'credits.sfx.wings': '#d63a2f',
+        'credits.sfx.parrot': '#07080a',
+        'credits.sfx.shutter': '#f2ede4',
+        'credits.sfx.fail': '#ff4b3e',
+    };
+    for (const tap of COWORKER_TAPS.slice(0, -1)) {
+        const drawn = JSON.stringify(credits(creditAt(tap.at + 0.1)).commands);
+        assert.ok(drawn.includes(signature[tap.object]), tap.object);
+    }
+    assert.deepEqual(
+        CREDITS.sounds
+            .filter((sound) => commuterFlies(sound.object))
+            .map((sound) => sound.object),
+        ['credits.sfx.wings', 'credits.sfx.parrot'],
+    );
+});
+
+test('everyone goes home to their own game city, which lights up in tap order, 14 in all', () => {
+    assert.equal(COWORKER_LIGHTS.length, 14);
+    assert.equal(HOME_CITIES.length, 14);
+    assert.equal(new Set(HOME_CITIES).size, 14, 'fourteen different cities');
+    COWORKER_LIGHTS.forEach((at, i) => {
+        assert.ok(at > COWORKER_TAPS[i].at, 'a light comes on after its tap');
+        if (i > 0) {
+            assert.ok(at > COWORKER_LIGHTS[i - 1], 'in tap order');
+        }
+    });
+    assert.ok(COWORKER_LIGHTS.at(-1) < creditAt(CREDIT_CUTS.playlist - 0.2));
+    // The game's own lights: a soft glow and a diamond core per city.
+    const lights = (c, options) =>
+        credits(creditAt(c), options)
+            .commands.filter(
+                (command) => command.layer?.key === 'orbit-earth-lights',
+            )
+            .filter((command) => command.points.length === 4)
+            .filter((command) => typeof command.fill === 'string');
+    for (const [W, H] of [
+        [390, 199],
+        [1000, 510],
+    ]) {
+        assert.equal(lights(COWORKER_TAPS[0].at - 0.1, { W, H }).length, 0);
+        COWORKER_LIGHTS.forEach((at, i) => {
+            assert.equal(
+                lights(at - 0.01, { W, H }).length,
+                i,
+                `light ${i + 1} not yet`,
+            );
+            const on = lights(at + 0.3, { W, H });
+            assert.equal(on.length, i + 1, `light ${i + 1} on`);
+            for (const { points } of on) {
+                const x = (points[0][0] + points[2][0]) / 2;
+                const y = (points[1][1] + points[3][1]) / 2;
+                assert.ok(x > 0 && x < W && y > 0 && y < H, 'on screen');
+            }
+        });
+    }
+});
+
+test('the game Earth lights every city unless told which; told, only those', () => {
+    const ctx = () => {
+        const c = createRenderCtx({});
+        Object.assign(c, { W: 1000, H: 510, commands: [] });
+        return c;
+    };
+    const camera = {
+        cx: 500,
+        cy: 255,
+        focal: 300,
+        roll: 0,
+        pitch: earthHorizonDip(STAGE_FIVE.checkpoint.z) + 0.2,
+    };
+    const draw = (options) => {
+        const c = ctx();
+        orbitEarth(c, STAGE_FIVE.checkpoint.z, camera, 0, {
+            strength: 1,
+            night: 1,
+            spin: 5.5,
+            ...options,
+        });
+        return c.commands;
+    };
+    const lit = (commands) =>
+        commands.filter((c) => c.layer?.key === 'orbit-earth-lights').length;
+    const all = draw({});
+    assert.ok(lit(all) > 20, 'cities shine by default');
+    assert.deepEqual(
+        draw({ cityGlow: Array.from({ length: EARTH_CITY_COUNT }, () => 1) }),
+        all,
+        'full glow is the default drawing',
+    );
+    assert.equal(lit(draw({ cityGlow: [] })), 0, 'an empty map lights none');
+});
+
+test('cut ② never opens a blur pass, robot parrot eye included', () => {
+    const blurred = [];
+    for (let c = CREDIT_CUTS.coworkers; c < CREDIT_CUTS.playlist; c += 0.1) {
+        const { commands } = frame(creditAt(c));
+        const keys = commands
+            .filter(
+                (command) =>
+                    command.layer?.blur ||
+                    (command.layer?.motionBlur?.distance ?? 0) > 0,
+            )
+            .map((command) => command.layer.key);
+        if (keys.length) {
+            blurred.push(`${c.toFixed(1)}: ${[...new Set(keys)].join(', ')}`);
+        }
+    }
+    assert.deepEqual(blurred, []);
+});
+
+test('nobody stands on a floor: the office floats in zero-g', () => {
+    for (const c of [COWORKER_BEATS.office, COWORKER_BEATS.sky]) {
+        const fills = credits(creditAt(c)).commands.map((command) =>
+            JSON.stringify(command.fill ?? ''),
+        );
+        for (const slab of ['#cfcabd', '#2a2f3d', '#6a7287']) {
+            assert.ok(!fills.some((f) => f.includes(slab)), `no ${slab}`);
+        }
+    }
+});
+
+test('one ceiling lamp clicks off as each wave finishes, then only the reader screen is lit', () => {
+    assert.equal(COWORKER_LAMPS_OFF.length, 3);
+    const waves = ['office', 'building', 'sky'];
+    COWORKER_LAMPS_OFF.forEach((at, w) => {
+        const last = CREDITS.sounds
+            .map((sound) => sound.wave)
+            .lastIndexOf(waves[w]);
+        assert.ok(at > COWORKER_TAPS[last].at, 'after its last tap');
+        const next = CREDITS.sounds.findIndex(
+            (sound) => sound.wave === waves[w + 1],
+        );
+        if (next > 0) {
+            assert.ok(
+                at > COWORKER_TAPS[next].at,
+                'while the next wave queues',
+            );
+        }
+    });
+    const pools = (c) =>
+        new Set(
+            credits(creditAt(c))
+                .commands.map((command) => command.layer?.key)
+                .filter((key) => key?.startsWith('credits-lamp-pool')),
+        ).size;
+    assert.equal(pools(COWORKER_TAPS[0].at), 3);
+    COWORKER_LAMPS_OFF.forEach((at, w) => {
+        assert.equal(pools(at - 0.05), 3 - w, `lamp ${w + 1} still on`);
+        assert.equal(pools(at + 0.3), 2 - w, `lamp ${w + 1} off`);
+    });
+    const clicks = CREDITS_SFX.filter(
+        ({ at, cue }) =>
+            cue.name === 'click' &&
+            COWORKER_LAMPS_OFF.some(
+                (off) => Math.abs(creditAt(off) - at) < 1e-9,
+            ),
+    );
+    assert.equal(clicks.length, 3, 'each lamp clicks');
+    const dark = credits(creditAt(COWORKER_BEATS.reader + 0.6));
+    assert.ok(
+        dark.commands.some((c) => c.layer?.key === 'credits-lobby-dark'),
+        'the lobby is dark',
+    );
+    assert.ok(
+        dark.commands.some((c) => c.layer?.key === 'credits-reader-screen'),
+        'but the reader screen is lit',
+    );
+});
+
+test('the exit sign points home to the Earth and fits on phones and desktops', () => {
+    for (const [W, H] of [
+        [390, 199],
+        [1000, 510],
+    ]) {
+        const s = Math.min(W / 320, H / ((320 * 510) / 1000));
+        for (const locale of ['en', 'ko']) {
+            const ctx = credits(creditAt(COWORKER_BEATS.office), {
+                W,
+                H,
+                locale,
+            });
+            for (const key of ['credits.home', 'credits.allCc0']) {
+                const label = ctx.commands.find(
+                    (command) =>
+                        command.kind === 'text' &&
+                        command.text.content === translate(key, locale),
+                );
+                assert.ok(label, `${key} in ${locale}`);
+                const width =
+                    ctx.measureText(label.text.content, 1, label.text.font) *
+                    label.text.size;
+                assert.ok(
+                    width <= 50 * s + 0.5,
+                    `${key} fits at ${W} ${locale}`,
+                );
+            }
+        }
+    }
+});
+
+test('every reader screen fits on phones and desktops, long titles shrinking to fit', () => {
+    const times = [
+        COWORKER_BEATS.idle,
+        ...COWORKER_TAPS.map((tap) => tap.at + 0.2),
+        COWORKER_BEATS.reader - 0.1,
+    ];
+    const longest = CREDITS.sounds.findIndex(
+        (sound) => soundHolder(sound) === 'Keycard Swipe Access Granted 01',
     );
     for (const [W, H] of [
         [390, 199],
         [1000, 510],
     ]) {
         for (const locale of ['en', 'ko']) {
-            for (const tap of COWORKER_TAPS) {
-                const ctx = credits(creditAt(tap.at + 0.1), { W, H, locale });
+            for (const t of times) {
+                const ctx = credits(creditAt(t), { W, H, locale });
                 const lines = ctx.commands.filter(
                     (command) => command.layer?.key === 'credits-reader-screen',
                 );
@@ -450,12 +785,16 @@ test('the longest credit fits the reader screen on phones and desktops', () => {
                     );
                 }
             }
-            const author = readerLines(creditAt(COWORKER_TAPS[fail].at + 0.1), {
-                W,
-                H,
-                locale,
-            }).find((text) => text.content === 'Mildly Useless');
-            assert.ok(author, 'Mildly Useless is on the screen');
+            const lines = (i) =>
+                readerLines(creditAt(COWORKER_TAPS[i].at + 0.2), {
+                    W,
+                    H,
+                    locale,
+                });
+            const short = lines(0)[2];
+            const long = lines(longest)[2];
+            assert.equal(long.content, 'Keycard Swipe Access Granted 01');
+            assert.ok(long.size < short.size, 'the long title shrinks');
         }
     }
 });
