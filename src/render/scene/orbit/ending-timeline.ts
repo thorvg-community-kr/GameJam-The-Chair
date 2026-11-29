@@ -35,10 +35,9 @@ export const ORBIT_ENDING = {
     drift: 45.1,
     bewildered: 46.7,
     stare: 47.9,
-    /** The last stare holds five still seconds before the wide cut. */
-    hold: 54.9,
+    hold: 50.3,
     /** The last stare cuts to the two of them as dots above the earth. */
-    ultraWide: 54.9,
+    ultraWide: 50.3,
     /** The core owns these so closing the credits and the title return replay. */
     credits: credits.from,
     /** Closing (a skip, or the roll ending) jumps here and fades to black. */
