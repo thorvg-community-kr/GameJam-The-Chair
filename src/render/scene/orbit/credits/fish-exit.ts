@@ -219,18 +219,8 @@ function body(k: Kit, f: Frame) {
     }
 
     // Weathered moss and shadow patches on the concrete hull.
-    shape(
-        k,
-        f,
-        ellipsePoints(-12, -2, 18, 8, 16),
-        alpha('#82af6e', 0.12),
-    );
-    shape(
-        k,
-        f,
-        ellipsePoints(10, 14, 15, 6.5, 16),
-        alpha('#000000', 0.26),
-    );
+    shape(k, f, ellipsePoints(-12, -2, 18, 8, 16), alpha('#82af6e', 0.12));
+    shape(k, f, ellipsePoints(10, 14, 15, 6.5, 16), alpha('#000000', 0.26));
 }
 
 function windowsAndEye(k: Kit, f: Frame, u: number, enterPulse: number) {
@@ -301,7 +291,13 @@ function mouthInterior(k: Kit, f: Frame, enterPulse: number) {
         shape(
             k,
             f,
-            ellipsePoints(MOUTH.cx - 1, MOUTH.cy, MOUTH.rx + 2, MOUTH.ry + 2, 20),
+            ellipsePoints(
+                MOUTH.cx - 1,
+                MOUTH.cy,
+                MOUTH.rx + 2,
+                MOUTH.ry + 2,
+                20,
+            ),
             () => ({
                 from: glowAt,
                 to: glowAt,
