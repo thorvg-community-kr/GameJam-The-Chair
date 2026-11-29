@@ -150,7 +150,7 @@ export function homeLights(k: Kit, u: number, ages: readonly number[]): void {
     });
 }
 
-/** Deep space: a dark gradient and a fixed field of stars. */
+/** Deep space: a subtle magenta-plum sky over midnight blue and fixed stars. */
 export function space(k: Kit): void {
     const e = stageEdges(k);
     const box: Vector[] = [
@@ -163,24 +163,33 @@ export function space(k: Kit): void {
         from: screen(kit, f, 0, e.top),
         to: screen(kit, f, 0, e.bottom),
         stops: [
-            [0, kit.ctx.rgba('#03051a')],
-            [1, kit.ctx.rgba('#0b1233')],
+            [0, kit.ctx.rgba('#30103a')],
+            [0.32, kit.ctx.rgba('#241136')],
+            [0.65, kit.ctx.rgba('#102038')],
+            [1, kit.ctx.rgba('#081020')],
         ],
     }));
-    const glow = screen(k, ROOT, 250, 30);
-    shape(k, ROOT, ellipsePoints(250, 30, 110, 60, 24), () => ({
-        from: glow,
-        to: glow,
-        radius: 110 * k.s,
-        stops: [
-            [0, k.ctx.rgba('#5a2f6b', 0.35)],
-            [1, k.ctx.rgba('#5a2f6b', 0)],
-        ],
-    }));
+    const glow = screen(k, ROOT, 130, 26);
+    shape(
+        k,
+        ROOT,
+        ellipsePoints(130, 26, 170, 72, 24),
+        () => ({
+            from: glow,
+            to: glow,
+            radius: 170 * k.s,
+            stops: [
+                [0, k.ctx.rgba('#c33a98', 0.24)],
+                [0.6, k.ctx.rgba('#6e1c76', 0.1)],
+                [1, k.ctx.rgba('#6e1c76', 0)],
+            ],
+        }),
+        { layer: { key: 'credits-magenta-nebula', blend: 'screen' } },
+    );
     for (let i = 0; i < 70; i++) {
         const x = lerp(e.left, e.right, hash(i));
         const y = lerp(e.top, e.bottom, hash(i + 100));
-        circle(k, ROOT, [x, y, 0.25 + 0.35 * hash(i + 200)], '#dfe6ff');
+        circle(k, ROOT, [x, y, 0.25 + 0.35 * hash(i + 200)], '#faeaff');
     }
 }
 
