@@ -6,18 +6,26 @@ Run `python3 scripts/prepare-sfx.py` from the repository root with Python 3 and 
 
 ## Sources
 
-The original seven recordings remain in `source/`. The additional files were supplied in `assets/sound copy`; only unique sources were copied, using English filenames.
+All 14 recordings in `source/` are CC0. The in-game end credits list the same authors (`src/render/scene/orbit/credits-data.ts`).
 
-| Source file | Supplied source |
-|---|---|
-| `door-close.mp3` | [SFXMint door close 15](https://sfxmint.com/sounds/door-close-15) |
-| `impact.mp3` | [SFXMint impact thud 82](https://sfxmint.com/sounds/impact-thud-82) |
-| `access.mp3` | [SFXMint access granted 01](https://sfxmint.com/sounds/access-granted-01) |
-| `parrot.mp3` | [SFXMint parrot squawk 04](https://sfxmint.com/sounds/parrot-squawk-04) |
-| `ui-error.wav` | [Mildly Useless error buzz](https://mildlyuseless.com/res/ui-error-buzz) |
-| `keyboard.mp3`, `ringing.mp3` | User-provided files under local filenames |
+| Source file | Used for | Author and source |
+|---|---|---|
+| `copier.mp3` | Copier | [Noetech, Freesound](https://freesound.org/people/Noetech/sounds/551186/) |
+| `paper.mp3` | Paper | [waterboy920, Freesound](https://freesound.org/people/waterboy920/sounds/67034/) |
+| `water.mp3` | Water spill | [LPA134, Freesound](https://freesound.org/people/LPA134/sounds/329513/) |
+| `keyboard.mp3` | Typing | [SFXMint office keyboard 63](https://sfxmint.com/sounds/office-keyboard-63) |
+| `chair.mp3` | Chair wheels | [SpliceSound, Freesound](https://freesound.org/people/SpliceSound/sounds/369871/) |
+| `ringing.mp3` | Chime | [SFXMint UI chime 75](https://sfxmint.com/sounds/ui-chime-75) |
+| `click.mp3` | Click, shutter | [Flem0527, Freesound](https://freesound.org/people/Flem0527/sounds/629979/) |
+| `wind.mp3` | Wind | [sqeeeek, Freesound](https://freesound.org/people/sqeeeek/sounds/381853/) |
+| `bird.mp3` | Bird wings | [IENBA, Freesound](https://freesound.org/people/IENBA/sounds/832945/) |
+| `parrot.mp3` | Parrot squawk | [SFXMint parrot squawk 04](https://sfxmint.com/sounds/parrot-squawk-04) |
+| `door-close.mp3` | Door | [SFXMint door close 15](https://sfxmint.com/sounds/door-close-15) |
+| `impact.mp3` | Thud | [SFXMint impact thud 82](https://sfxmint.com/sounds/impact-thud-82) |
+| `access.mp3` | Checkpoint | [SFXMint access granted 01](https://sfxmint.com/sounds/access-granted-01) |
+| `ui-error.wav` | Fail buzz | [Mildly Useless error buzz](https://mildlyuseless.com/res/ui-error-buzz) |
 
-The linked public libraries identify these effects as CC0: [SFXMint license](https://sfxmint.com/license), [Mildly Useless license](https://mildlyuseless.com/res/license).
+Licences: [Freesound CC0](https://creativecommons.org/publicdomain/zero/1.0/), [SFXMint license](https://sfxmint.com/license), [Mildly Useless license](https://mildlyuseless.com/res/license).
 
 ## Playback coverage
 
@@ -43,10 +51,10 @@ The linked public libraries identify these effects as CC0: [SFXMint license](htt
 | Stage 5 attendance check | Synthesized badge-reader beep |
 | Ending network loss | Synthesized falling two-note chime |
 
-`src/presentation/scene-audio.ts` observes snapshots without changing gameplay. Its stage modules produce one-shot and persistent-loop requests. `src/ui/game-audio.ts` shares routing between the game and motion preview. The Web Audio loop mixer reuses sources, fades changes, limits simultaneous loops, and retires voices when an emitter stops or moves out of range. Pause, restart, replay viewing, seeking and hidden tabs clear playback. The stage 4→5 camera turn mutes music and effects; stage 5 restarts its music and sounds the attendance beep as the bubble pops. The sky release and parked ending otherwise remain quiet apart from the one network-loss chime; the shutter fires as each satellite damage zone opens.
+`src/presentation/scene-audio.ts` observes snapshots without changing gameplay. Its stage modules produce one-shot and persistent-loop requests. `src/ui/game-audio.ts` shares routing between the game and motion preview. The Web Audio loop mixer reuses sources, fades changes, limits simultaneous loops, and retires voices when an emitter stops or moves out of range. Pause, restart, replay viewing, seeking and hidden tabs clear playback. The stage 4→5 camera turn mutes music and effects; stage 5 restarts its music and sounds the attendance beep as the bubble pops. The sky release and parked ending otherwise remain quiet apart from the one network-loss chime and the epilogue beats; the shutter fires as each satellite damage zone opens. The clock-out credits (`src/presentation/credits-audio.ts`) reuse these samples at fixed seconds of ending time: accelerating stamps, the chair squeak and gas-lift sigh, card-reader beeps followed by each coworker's own sound, and the punch-clock bang.
 
 ## Verification
 
-Use Play in `/preview.html`; seeking is silent. Relevant scenes include `office-typing`, `rooftop-entrance`, `lift-arrival-audio`, `extinguisher-spray`, `rooftop-shaft-low`, `rooftop-takeoff`, `sky-surface-audio`, `orbit-route`, `orbit-photo`, `sky-to-orbit` and `orbit-ending`. The photograph marker identifies its real capture frame; the shutter itself follows the zone opening. Rewinding or looping a scene resets sound history.
+Use Play in `/preview.html`; seeking is silent. Relevant scenes include `office-typing`, `rooftop-entrance`, `lift-arrival-audio`, `extinguisher-spray`, `rooftop-shaft-low`, `rooftop-takeoff`, `sky-surface-audio`, `orbit-route`, `orbit-photo`, `sky-to-orbit`, `orbit-ending` and `orbit-ending-credits`. The photograph marker identifies its real capture frame; the shutter itself follows the zone opening. Rewinding or looping a scene resets sound history.
 
 `tests/scene-audio.test.mjs` covers transition timing, distance, cancellation, the photograph, preview collision events and gameplay isolation. `tests/sound-assets.test.mjs` checks PCM formats, durations, headroom and sample boundaries. Final timbre and music balance should also be checked by listening in the game.
