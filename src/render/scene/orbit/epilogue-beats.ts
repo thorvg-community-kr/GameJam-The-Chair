@@ -20,11 +20,12 @@ export type EpilogueBeat = {
     /** Index of the stare shot, so each one blinks on its own. */
     shot: number;
 };
+/** Each stare lasts 30% longer than the one before. */
 const STARES: Array<[EpilogueCut, number]> = [
     ['stare-chair', 0.8],
-    ['stare-rider', 0.8],
-    ['stare-chair', 0.4],
-    ['stare-rider', 0.4],
+    ['stare-rider', 1.04],
+    ['stare-chair', 1.35],
+    ['stare-rider', 1.76],
 ];
 export function epilogueBeat(ending: number): EpilogueBeat | null {
     const E = ORBIT_ENDING;

@@ -72,7 +72,7 @@ export const STAGE_FIVE = deepFreeze({
      * the ending clock to `closing`, far past the credits, and the game
      * returns to the title `fade` seconds later.
      */
-    credits: { from: 55.3, closing: 900, fade: 0.8 },
+    credits: { from: 55.85, closing: 900, fade: 0.8 },
 });
 
 export type OrbitState = {
