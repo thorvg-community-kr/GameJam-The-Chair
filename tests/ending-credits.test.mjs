@@ -315,7 +315,8 @@ test('every cut is a pure function of ending time and shows its credits in both 
             assert.ok(reader.includes(drawn(translate(sound.says, locale))));
         }
         const exit = shown(at('coworkers', 1.5));
-        assert.ok(exit.includes(translate('credits.allCc0', locale)));
+        assert.ok(exit.includes(translate('credits.home', locale)));
+        assert.ok(!exit.includes('CC0'));
         const playlist = shown(at('playlist', 3));
         for (const track of CREDITS.music) {
             assert.ok(playlist.includes(track.title), track.title);
@@ -734,21 +735,19 @@ test('the exit sign points home to the Earth and fits on phones and desktops', (
                 H,
                 locale,
             });
-            for (const key of ['credits.home', 'credits.allCc0']) {
-                const label = ctx.commands.find(
-                    (command) =>
-                        command.kind === 'text' &&
-                        command.text.content === translate(key, locale),
-                );
-                assert.ok(label, `${key} in ${locale}`);
-                const width =
-                    ctx.measureText(label.text.content, 1, label.text.font) *
-                    label.text.size;
-                assert.ok(
-                    width <= 50 * s + 0.5,
-                    `${key} fits at ${W} ${locale}`,
-                );
-            }
+            const label = ctx.commands.find(
+                (command) =>
+                    command.kind === 'text' &&
+                    command.text.content === translate('credits.home', locale),
+            );
+            assert.ok(label, `credits.home in ${locale}`);
+            const width =
+                ctx.measureText(label.text.content, 1, label.text.font) *
+                label.text.size;
+            assert.ok(
+                width <= 50 * s + 0.5,
+                `credits.home fits at ${W} ${locale}`,
+            );
         }
     }
 });

@@ -1,6 +1,11 @@
 import { commuterFlies, commuterTop, drawCommuter } from './commuters';
 import { VIEW, drawFigure, riderPose } from './figures';
-import { withGameArt } from './game-art';
+import {
+    FISH_DROP,
+    drawFishExitBack,
+    drawFishExitFront,
+    fishMouthPoint,
+} from './fish-exit';
 import {
     ROOT,
     alpha,
@@ -8,7 +13,6 @@ import {
     circle,
     fittedSize,
     lerp,
-    line,
     rect,
     roundRect,
     screen,
@@ -33,7 +37,6 @@ import {
 } from './scenery';
 import { CREDIT_CUTS } from './timeline';
 import { translate } from '../../../../i18n';
-import { floatingDoorArt } from '../../sky/floating-door';
 import { CREDITS, soundHolder, soundTag } from '../credits-data';
 
 import type { Frame, Kit } from './kit';
@@ -52,15 +55,11 @@ const SCREEN = { x: -47, y: -81, w: 94, h: 46 };
 const TAP = { x: 204, y: 90, scale: 0.7 };
 /** Each place back in the queue: up and to the right, a slanted line. */
 const QUEUE: Vector = [30, -12];
-/** The stage 4 floating door, the way home. */
-const DOOR = { x: 52, y: 70, scale: 0.3 };
-/** The exit sign and the room its first line has. */
-const SIGN = { w: 56, text: 44 };
-/** He floats by the door, out of everyone's way. */
-const PERSON = { x: 20, y: 84 };
-const CHAIR = { x: 110, y: 50 };
-/** Below the reader and the chair, on the way from the pad to the door. */
-const PATH_LOW: Vector = [128, 112];
+/** He floats near the fish exit, watching the queue clock out. */
+const PERSON = { x: 108, y: 100 };
+const CHAIR = { x: 118, y: 48 };
+/** Below the reader and the chair, on the way from the pad to the fish mouth. */
+const PATH_LOW: Vector = [132, 114];
 /** Rush hour: one tap every `step` seconds from `first`, then the reader itself. */
 const BEAT = {
     first: 1.05,
@@ -164,27 +163,36 @@ const drift = (u: number, seed: number): Vector => [
 ];
 
 /**
- * Where something is `h` (0..1) on its way from `from` to the door: a lazy
- * swoop under the reader, shrinking as it goes through.
+ * Where something is `h` (0..1) on its way from `from` to the fish mouth: a lazy
+ * swoop under the reader, shrinking as it slips inside.
  */
-function toDoor(h: number, from: Vector, scale: number): Frame | null {
+function toExit(
+    h: number,
+    from: Vector,
+    scale: number,
+    u: number,
+): Frame | null {
     if (h >= 1) {
         return null;
     }
+    const mouth = fishMouthPoint(u);
     const t = smooth(h);
     const b = (p: number, q: number, r: number) =>
         (1 - t) * (1 - t) * p + 2 * (1 - t) * t * q + t * t * r;
-    const enter = smooth((h - 0.8) / 0.2);
+    const enter = smooth((h - 0.78) / 0.22);
     return child(
         ROOT,
-        [b(from[0], PATH_LOW[0], DOOR.x), b(from[1], PATH_LOW[1], DOOR.y)],
+        [
+            b(from[0], PATH_LOW[0], mouth[0] - 4),
+            b(from[1], PATH_LOW[1], mouth[1]),
+        ],
         0.25 * Math.sin(h * 7) * (1 - enter),
-        scale * (1 - 0.8 * enter),
+        scale * (1 - 0.72 * enter),
     );
 }
 
 /** Body of a commuter `s` seconds after its tap (negative while queueing). */
-function place(s: number, i: number, flies: boolean): Frame | null {
+function place(s: number, i: number, flies: boolean, u: number): Frame | null {
     const [dx, dy] = drift(s, i);
     const hover = flies ? -10 : 0;
     if (s < 0) {
@@ -202,11 +210,11 @@ function place(s: number, i: number, flies: boolean): Frame | null {
         const y = TAP.y + hover - 5 * Math.sin((Math.PI * s) / 0.25);
         return child(ROOT, [TAP.x, y], -6 * DEG, TAP.scale);
     }
-    return toDoor((s - 0.25) / BEAT.hop, [TAP.x, TAP.y + hover], TAP.scale);
+    return toExit((s - 0.25) / BEAT.hop, [TAP.x, TAP.y + hover], TAP.scale, u);
 }
 
-/** How far the door stands open: it swings for everyone going through. */
-function doorOpen(u: number): number {
+/** Entry pulse (0..1) as each commuter slips into the concrete fish mouth. */
+function mouthPulse(u: number): number {
     const through = [
         ...commuters.map((_, i) => tapOf(i) + AT_DOOR),
         BEAT.reader + READER_AT_DOOR,
@@ -218,62 +226,6 @@ function doorOpen(u: number): number {
             return d > 0 && d < 1 ? Math.sin(Math.PI * d) : 0;
         }),
     );
-}
-
-/** The stage 4 floating door, its sign floating by it. */
-function exitDoor(k: Kit, u: number) {
-    const { locale } = k.ctx;
-    const [dx, dy] = drift(u, 3);
-    withGameArt(
-        k,
-        child(
-            ROOT,
-            [DOOR.x + dx * 0.5, DOOR.y + dy * 0.5],
-            0.03 * Math.sin(u * 0.6),
-            DOOR.scale,
-        ),
-        [0, 0],
-        (ctx) => floatingDoorArt(ctx, 0.85 * doorOpen(u)),
-    );
-    const top = DOOR.y - 24;
-    // The exit sign points down: home is the Earth. One licence line for all.
-    const sign = child(
-        ROOT,
-        [DOOR.x + 2 + dy * 0.4, top - 13 + dx * 0.4],
-        0.04 * Math.sin(u * 0.5 + 1),
-    );
-    rect(k, sign, [-SIGN.w / 2, -12, SIGN.w, 24, 3], '#2f8f5a');
-    const label = translate('credits.home', locale);
-    const size = fittedSize(k, label, 7.5, { maxWidth: SIGN.text });
-    const width = textWidth(k, label, size);
-    const ax = -(width + 6) / 2 + 2;
-    text(k, sign, label, [ax + 4, -4, size], {
-        color: '#ffffff',
-        align: -1,
-    });
-    line(
-        k,
-        sign,
-        [
-            [ax, -9],
-            [ax, -2],
-        ],
-        ['#ffffff', 1.4],
-    );
-    shape(
-        k,
-        sign,
-        [
-            [ax - 3, -3],
-            [ax + 3, -3],
-            [ax, 1],
-        ],
-        '#ffffff',
-    );
-    text(k, sign, translate('credits.allCc0', locale), [0, 6, 6.4], {
-        color: '#d9ffe9',
-        maxWidth: SIGN.w - 6,
-    });
 }
 
 function screenClip(k: Kit, f: Frame): PathCommand {
@@ -431,8 +383,8 @@ function readerScreen(k: Kit, f: Frame, u: number) {
 }
 
 /**
- * Frame of something `d` (0..1) on its way down from the door to its own
- * home city `j`, shrinking to a speck as it reaches the Earth.
+ * Frame of something `d` (0..1) on its way down from the floating fish's
+ * dangling pillars to its own home city `j`, shrinking to a speck.
  */
 function descend(
     k: Kit,
@@ -448,7 +400,7 @@ function descend(
     const fall = smooth(d);
     return child(
         ROOT,
-        [lerp(DOOR.x, x, fall), lerp(DOOR.y, y, d * d)],
+        [lerp(FISH_DROP[0], x, fall), lerp(FISH_DROP[1], y, d * d)],
         0.6 * Math.sin(d * 9),
         scale * lerp(0.2, 0.05, fall),
     );
@@ -464,7 +416,7 @@ function readerFrame(k: Kit, u: number): Frame | null {
         return child(ROOT, [spot[0], spot[1] - hop], 0, READER.scale);
     }
     if (s < READER_AT_DOOR) {
-        return toDoor((s - 0.45) / BEAT.readerHop, spot, READER.scale);
+        return toExit((s - 0.45) / BEAT.readerHop, spot, READER.scale, u);
     }
     return descend(
         k,
@@ -528,7 +480,7 @@ function commuter(k: Kit, u: number, i: number) {
     if (-s / BEAT.step > 5 || s >= AT_DOOR) {
         return;
     }
-    const f = place(s, i, commuterFlies(object));
+    const f = place(s, i, commuterFlies(object), u);
     if (!f) {
         return;
     }
@@ -542,7 +494,7 @@ function commuter(k: Kit, u: number, i: number) {
     }
 }
 
-/** Commuters already through the door, falling home to their own cities. */
+/** Commuters already through the fish exit, falling home to their own cities. */
 function goingHome(k: Kit, u: number) {
     commuters.forEach(({ object }, i) => {
         const s = u - tapOf(i);
@@ -559,9 +511,9 @@ const darkness = (u: number) =>
 
 /**
  * ② 10-23 s: the office has come apart in zero-g above the Earth's night
- * side. Every sound source clocks out through the card reader and goes home
- * through the floating door, down to its own city, which lights up; each
- * wave done, a lamp clicks off.
+ * side. Every sound source clocks out through the card reader and slips into
+ * the floating concrete fish building, down to its own city, which lights up;
+ * each wave done, a lamp clicks off.
  */
 export function drawCoworkers(k: Kit, u: number): void {
     space(k);
@@ -577,9 +529,9 @@ export function drawCoworkers(k: Kit, u: number): void {
     lamps(k, u, LAMPS_OFF);
     clock(k, u);
     lobbyPlant(k, u);
-    exitDoor(k, u);
+    drawFishExitBack(k, u, mouthPulse(u));
     const [px, py] = drift(u, 5);
-    // Hands off the keys, turned to the queue, by the door.
+    // Hands off the keys, turned to the queue, drifting beside the fish exit.
     drawFigure(k, ROOT, {
         at: [PERSON.x + px, PERSON.y + py],
         scale: 0.22,
@@ -605,6 +557,7 @@ export function drawCoworkers(k: Kit, u: number): void {
     for (let i = commuters.length - 1; i >= 0; i--) {
         commuter(k, u, i);
     }
+    drawFishExitFront(k, u);
     veil(k, '#04050d', darkness(u), 'credits-lobby-dark');
     // Its screen stays lit in the dark.
     if (readerAt && atSpot) {

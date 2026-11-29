@@ -368,7 +368,6 @@ const messages = {
     },
     'credits.readerBye': { en: 'Good work today', ko: '오늘도 수고하셨습니다' },
     'credits.home': { en: 'Home (Earth)', ko: '집 (지구)' },
-    'credits.allCc0': { en: 'All CC0', ko: '전원 CC0' },
     'credits.chip': { en: 'CREDITS', ko: '크레딧' },
     'credits.reprise': { en: 'reprise', ko: '리프라이즈' },
     'credits.radio': { en: 'OFFICE RADIO', ko: '사내 방송' },
