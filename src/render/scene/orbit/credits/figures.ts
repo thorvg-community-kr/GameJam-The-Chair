@@ -3,7 +3,8 @@ import { createSkyProjection } from '../../shared/projection';
 import { endingChair, tipForward } from '../../sky/ending-art';
 
 import type { Frame, Kit } from './kit';
-import type { Point3 } from '../../shared/projection';
+import type { LayerSpec } from '../../../types';
+import type { Point3, SkyProjection } from '../../shared/projection';
 import type { EndingPose } from '../../sky/ending-art';
 
 /** Where the chair stands; rocks and tips pivot here. */
@@ -43,24 +44,44 @@ export type Figure = {
     lift?: number;
 };
 
+export type Model = Omit<Figure, 'pose'>;
+
+/**
+ * Draws any of the game's 3D models in its own projection, with the model's
+ * centre (0, 15, 0) on a stage point and sized in stage units.
+ */
+export function drawModel(
+    k: Kit,
+    frame: Frame,
+    model: Model,
+    draw: (view: SkyProjection) => void,
+    layer?: LayerSpec,
+): void {
+    const { ctx } = k;
+    const [x, y] = screen(k, frame, model.at[0], model.at[1]);
+    const base = Math.min(ctx.H * 1.65, ctx.W * 0.94);
+    const pixels = model.scale * k.s * frame.sx;
+    const view = createSkyProjection(ctx.W, ctx.H, model.view, {
+        zoom: (pixels * DISTANCE) / base,
+        distance: DISTANCE,
+        eyeY: 15 + (model.lift ?? 0) * (DISTANCE / 400),
+        offsetX: x - ctx.W / 2,
+        centerY: y / ctx.H,
+    });
+    draw(view);
+    for (const command of view.commands()) {
+        ctx.commands.push(layer ? { ...command, layer } : command);
+    }
+}
+
 /**
  * Draws the epilogue chair or rider in their own 3D projection, placed and
  * sized in stage units, so the credits reuse the ending art and its poses.
  */
 export function drawFigure(k: Kit, frame: Frame, figure: Figure): void {
-    const { ctx } = k;
-    const [x, y] = screen(k, frame, figure.at[0], figure.at[1]);
-    const base = Math.min(ctx.H * 1.65, ctx.W * 0.94);
-    const pixels = figure.scale * k.s * frame.sx;
-    const view = createSkyProjection(ctx.W, ctx.H, figure.view, {
-        zoom: (pixels * DISTANCE) / base,
-        distance: DISTANCE,
-        eyeY: 15 + (figure.lift ?? 0) * (DISTANCE / 400),
-        offsetX: x - ctx.W / 2,
-        centerY: y / ctx.H,
-    });
-    endingChair(view, 0, 0, 0, { rest: 1, pose: figure.pose });
-    ctx.commands.push(...view.commands());
+    drawModel(k, frame, figure, (view) =>
+        endingChair(view, 0, 0, 0, { rest: 1, pose: figure.pose }),
+    );
 }
 
 /** The rider alone, floating where the chair dropped him: always deadpan. */

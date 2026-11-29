@@ -1,23 +1,35 @@
-import {
-    alpha,
-    child,
-    circle,
-    ellipsePoints,
-    line,
-    rect,
-    shape,
-    smooth,
-} from './kit';
+import { VIEW, drawModel } from './figures';
+import { withGameArt } from './game-art';
+import { child, line, rect, smooth } from './kit';
+import { liftArrivalLamp, liftCar, liftDoors } from '../../building';
+import { doorPanel } from '../../building/meeting-doors';
+import { mopBucket } from '../../office/cleaning';
+import { officeCopierBody, officeSheet } from '../../office/props';
+import { warningLamp } from '../../office/urgent-copier';
+import { personalBoxArt } from '../../personal-box';
+import { chairWheelBase } from '../../player/chair';
+import { ventGrille } from '../../rooftop/duct';
+import { cctvModel, placer } from '../../shared/cctv-models';
+import { gearItemArt } from '../../sky/gear';
+import { robotParrotArt } from '../../sky/robot-parrot';
+import { skyBird } from '../../sky/wind';
 
 import type { Frame, Kit } from './kit';
+import type { SkyHazard } from '../../../../game/stages/sky/data';
 import type { Message } from '../../../../i18n';
 
 /**
- * Icon-sized drawings of every object that made a sound in the game. Each
- * takes `s`, seconds since it tapped the reader (negative while queueing),
- * and reacts with its own little goodbye right after the tap.
+ * Every object that made a sound in the game clocks out as itself: each one
+ * is drawn by the game's own renderer, shrunk onto the credits stage. `s` is
+ * seconds since it tapped the reader (negative while queueing).
  */
-type Draw = (k: Kit, f: Frame, s: number) => void;
+type Art = {
+    /** Height of its top above its feet (or body centre, for flyers). */
+    top: number;
+    /** Flyers hover over the floor strip instead of walking on it. */
+    flies?: boolean;
+    draw: (k: Kit, f: Frame, s: number) => void;
+};
 
 /** 0 → 1 → 0 just after the tap: the goodbye moment. */
 const goodbye = (s: number) =>
@@ -25,342 +37,191 @@ const goodbye = (s: number) =>
 /** Drooping in the queue, perking up once tapped out. */
 const droop = (s: number) => (s < 0 ? 1 : 1 - smooth(s / 0.2));
 
-const copier: Draw = (k, f, s) => {
-    const happy = goodbye(s);
-    rect(k, f, [-16, -12, 32, 26, 3], '#c9cfdb');
-    rect(k, f, [-17, -17, 34, 6, 2], '#9aa3b5');
-    rect(k, f, [-10, 3, 20, 3, 0], '#59627f');
-    if (happy > 0) {
-        rect(
-            k,
-            child(f, [0, 4 + 8 * happy], 0.2 * happy),
-            [-7, 0, 14, 9, 0.5],
-            '#fff6de',
-        );
-    }
-};
+/** A stage 4 hazard stand-in: the bird renderers read only these fields. */
+const hazard = (
+    at: [number, number],
+    spin: number,
+    extra: Partial<SkyHazard> = {},
+): SkyHazard => ({
+    id: 'credits',
+    kind: 'bird',
+    x: at[0],
+    y: at[1],
+    r: 0,
+    spin,
+    // 0 picks the macaw, the most colourful of the stage 4 birds.
+    focusId: 0,
+    ...extra,
+});
 
-const paper: Draw = (k, f, s) => {
-    if (s < 0.1) {
-        rect(k, f, [-11, -14, 22, 28, 0], '#fff6de');
-        for (const [y, w] of [
-            [-6, 14],
-            [0, 14],
-            [6, 10],
-        ]) {
-            line(
+const ART: Partial<Record<Message, Art>> = {
+    'credits.sfx.copier': {
+        top: 31,
+        draw: (k, f, s) =>
+            withGameArt(k, child(f, [0, 0], 0, 0.24), [0, -20], (ctx) =>
+                officeCopierBody(ctx, 0, 0, goodbye(s) > 0, s),
+            ),
+    },
+    'credits.sfx.paper': {
+        top: 16,
+        draw: (k, f, s) => {
+            const flutter = s < 0 ? 0.08 * Math.sin(s * 5) : 0.5 * goodbye(s);
+            withGameArt(
+                k,
+                child(child(f, [0, -8], flutter), [0, 0], 0, 1.3),
+                [0, 0],
+                (ctx) => officeSheet(ctx, ctx.C.paper),
+            );
+        },
+    },
+    'credits.sfx.water': {
+        top: 31,
+        draw: (k, f, s) =>
+            withGameArt(k, child(f, [0, 0], 0, 0.42), [0, 7], (ctx, at) =>
+                mopBucket(ctx, at, f.rot - 0.25 * goodbye(s), 1),
+            ),
+    },
+    'credits.sfx.typing': {
+        top: 9,
+        draw: (k, f, s) =>
+            withGameArt(k, child(f, [0, 0], 0, 0.55), [0, 6], (ctx) =>
+                gearItemArt(
+                    ctx,
+                    'keyboard',
+                    hazard([0, 0], s * (goodbye(s) > 0 ? 6 : 1.5), {
+                        kind: 'gear',
+                    }),
+                ),
+            ),
+    },
+    'credits.sfx.chair': {
+        top: 18,
+        draw: (k, f, s) =>
+            withGameArt(k, child(f, [0, 0], 0, 0.5), [0, 31], (ctx) =>
+                chairWheelBase(ctx, ctx.C.steel, s * 9),
+            ),
+    },
+    'credits.sfx.chime': {
+        top: 35,
+        draw: (k, f, s) =>
+            withGameArt(k, child(f, [0, 0], 0, 0.13), [0, 420], (ctx) => {
+                liftCar(ctx, 0, 0);
+                liftDoors(ctx, 0, 0.6 * goodbye(s));
+                liftArrivalLamp(ctx, 0, 162, s < 0 ? 0 : s + 0.2);
+            }),
+    },
+    'credits.sfx.door': {
+        top: 33,
+        draw: (k, f, s) =>
+            withGameArt(k, child(f, [0, 0], 0, 0.14), [0, 419], (ctx) =>
+                doorPanel(ctx, 0, 0.4 * goodbye(s)),
+            ),
+    },
+    'credits.sfx.impact': {
+        top: 24,
+        draw: (k, f, s) => {
+            const thud = goodbye(s);
+            const squash = child(f, [0, 0], 0, [
+                1 + 0.12 * thud,
+                1 - 0.12 * thud,
+            ]);
+            withGameArt(k, child(squash, [0, 0], 0, 0.26), [62, 56], (ctx) =>
+                personalBoxArt(ctx),
+            );
+        },
+    },
+    'credits.sfx.wind': {
+        top: 38,
+        draw: (k, f, s) =>
+            withGameArt(k, child(f, [0, 0], 0, 0.55), [-7, 30], (ctx) =>
+                ventGrille(ctx, 0, 0, {
+                    kind: goodbye(s) > 0 ? 'blow' : 'idle',
+                    age: Math.max(0, s),
+                }),
+            ),
+    },
+    'credits.sfx.wings': {
+        top: 12,
+        flies: true,
+        draw: (k, f, s) =>
+            withGameArt(k, child(f, [0, 0], 0, 0.42), [0, 0], (ctx, at) =>
+                skyBird(ctx, hazard(at, s * 14)),
+            ),
+    },
+    'credits.sfx.parrot': {
+        top: 12,
+        flies: true,
+        draw: (k, f, s) =>
+            // The white robot, as in stage 4 (#157).
+            withGameArt(k, child(f, [0, 0], 0, 0.32), [0, 0], (ctx, at) =>
+                robotParrotArt(ctx, hazard(at, s * 12), 'liquid'),
+            ),
+    },
+    'credits.sfx.shutter': {
+        top: 22,
+        draw: (k, f, s) =>
+            drawModel(
                 k,
                 f,
-                [
-                    [-7, y],
-                    [-7 + w, y],
-                ],
-                ['#c9b98f', 1.1],
-            );
-        }
-        return;
-    }
-    // Folded into a paper plane the moment it is off the clock.
-    shape(
-        k,
-        f,
-        [
-            [-16, 2],
-            [16, -9],
-            [-3, 9],
-        ],
-        '#fff6de',
-    );
-    shape(
-        k,
-        f,
-        [
-            [-3, 9],
-            [1, 1],
-            [16, -9],
-        ],
-        '#e4dac4',
-    );
+                { at: [0, -13], scale: 0.75, view: VIEW.front, lift: 3 },
+                (view) => {
+                    const snap = goodbye(s);
+                    cctvModel(
+                        view,
+                        'ptz',
+                        placer([0, 15, 0], -0.5 + 0.3 * snap, 1),
+                    );
+                },
+            ),
+    },
+    'credits.sfx.fail': {
+        top: 26,
+        draw: (k, f, s) =>
+            withGameArt(k, child(f, [0, 0], 0, 1), [0, 16], (ctx) =>
+                warningLamp(ctx, 0, 0, goodbye(s) > 0, s),
+            ),
+    },
 };
 
-const bucket: Draw = (k, f, s) => {
-    const happy = goodbye(s);
-    shape(
-        k,
-        f,
-        [
-            [-13, -12],
-            [13, -12],
-            [9, 14],
-            [-9, 14],
-        ],
-        '#4a8fd8',
-    );
-    shape(
-        k,
-        f,
-        Array.from({ length: 9 }, (_, i): [number, number] => {
-            const a = Math.PI + (i / 8) * Math.PI;
-            return [Math.cos(a) * 13, -12 + Math.sin(a) * 10];
-        }),
-        null,
-        { open: true, stroke: { width: 1.5, color: '#c9cfdb' } },
-    );
-    for (let j = 0; j < 5 && happy > 0; j++) {
-        const a = -Math.PI / 2 + (j - 2) * 0.45;
-        circle(
-            k,
-            f,
-            [Math.cos(a) * 18 * happy, -12 + Math.sin(a) * 14 * happy, 2.2],
-            alpha('#8fd0ff', 1 - happy * 0.7),
-        );
-    }
-};
+/** Height of the object's top above its feet, in stage units (negative is up). */
+export const commuterTop = (object: Message): number =>
+    -(ART[object]?.top ?? 24);
 
-const keyboard: Draw = (k, f, s) => {
-    rect(k, f, [-18, -7, 36, 14, 2.5], '#3a3f52');
-    const pressed = Math.floor(Math.max(0, s) * 20) % 9;
-    for (let j = 0; j < 9; j++) {
-        const x = -15 + (j % 3) * 4.2 + Math.floor(j / 3) * 9.6;
-        const y = -4 + (j % 3) * 0;
-        const down = goodbye(s) > 0 && j === pressed ? 0.8 : 0;
-        rect(k, f, [x, y + down, 3.4, 3, 0.6], '#c9cfdb');
-        rect(k, f, [x, y + 4.5 + down, 3.4, 3, 0.6], '#c9cfdb');
-    }
-};
+/** Whether the object flies past the reader instead of walking. */
+export const commuterFlies = (object: Message): boolean =>
+    ART[object]?.flies ?? false;
 
-const wheels: Draw = (k, f, s) => {
-    // Five chair wheels rolling out together, each a beat out of step.
-    for (let j = 0; j < 5; j++) {
-        const x = -16 + j * 8;
-        const bob = 1.5 * Math.abs(Math.sin(s * 8 + j));
-        const spin = s * 10 + j;
-        circle(k, f, [x, 8 - bob, 4.2], '#1b1e29');
-        line(
-            k,
-            f,
-            [
-                [x - Math.cos(spin) * 3, 8 - bob - Math.sin(spin) * 3],
-                [x + Math.cos(spin) * 3, 8 - bob + Math.sin(spin) * 3],
-            ],
-            ['#7b8499', 1],
-        );
-    }
-};
-
-const bell: Draw = (k, f, s) => {
-    const ring = goodbye(s);
-    const b = child(f, [0, -10], 0.35 * ring * Math.sin(s * 40));
-    shape(
-        k,
-        b,
-        [
-            [-12, 16],
-            [-10, 4],
-            [-6, -4],
-            [0, -6],
-            [6, -4],
-            [10, 4],
-            [12, 16],
-        ],
-        '#ffcf5a',
-    );
-    circle(k, b, [0, -7, 2], '#e0a93a');
-    circle(k, b, [0, 18, 2.6], '#e0a93a');
-    rect(k, f, [-14, 8, 28, 4, 1], '#9a6b4a');
-};
-
-const door: Draw = (k, f, s) => {
-    const swing = 1 - 0.5 * goodbye(s);
-    const d = child(f, [-10, 0], 0, [swing, 1]);
-    rect(k, d, [0, -17, 21, 34, 1.5], '#9a6b4a');
-    rect(k, d, [3, -14, 15, 12, 1], '#b9845e');
-    rect(k, d, [3, 1, 15, 12, 1], '#b9845e');
-    circle(k, d, [17, 1, 1.4], '#ffcf5a');
-};
-
-const box: Draw = (k, f, s) => {
-    const thud = goodbye(s);
-    const b = child(f, [0, 2 * thud], 0, [1 + 0.15 * thud, 1 - 0.15 * thud]);
-    rect(k, b, [-15, -12, 30, 26, 1.5], '#c9965a');
-    rect(k, b, [-15, -12, 30, 5, 1.5], '#b5824a');
-    rect(k, b, [-3, -12, 6, 26, 0], '#e8c27a');
-};
-
-const fan: Draw = (k, f, s) => {
-    circle(k, f, [0, 0, 15], '#3d4560', {
-        stroke: { width: 2, color: '#c9cfdb' },
-    });
-    const spin = (s < 0 ? s * 2 : s * 30) + 0.3;
-    for (let j = 0; j < 3; j++) {
-        const a = spin + (j * Math.PI * 2) / 3;
-        shape(
-            k,
-            child(f, [0, 0], a),
-            [
-                [0, 0],
-                [11, -4],
-                [12, 2],
-            ],
-            '#c9cfdb',
-        );
-    }
-    circle(k, f, [0, 0, 2.4], '#9aa3b5');
-};
-
-const bird: Draw = (k, f, s) => {
-    const flap = Math.sin(s * (s < 0 ? 4 : 24));
-    shape(k, f, ellipsePoints(0, 2, 13, 8, 16), '#5fa8ff');
-    circle(k, f, [10, -5, 6], '#5fa8ff');
-    circle(k, f, [12, -6, 1.2], '#0b0e1c');
-    shape(
-        k,
-        f,
-        [
-            [15, -5],
-            [21, -3],
-            [15, -2],
-        ],
-        '#ffb547',
-    );
-    shape(
-        k,
-        f,
-        [
-            [-6, 0],
-            [6, 0],
-            [-2, -10 * flap - 2],
-        ],
-        '#3f7fd0',
-    );
-};
-
-const parrot: Draw = (k, f, s) => {
-    const squawk = goodbye(s);
-    rect(k, f, [-10, -4, 20, 18, 3], '#9aa3b5');
-    rect(k, f, [-8, -18, 16, 14, 3], '#7fe0a8');
-    circle(k, f, [3, -12, 2.4], squawk > 0 ? '#ff5a4a' : '#1b1e29');
-    shape(
-        k,
-        f,
-        [
-            [8, -12],
-            [8 + 6 * (1 + squawk), -10],
-            [8, -7],
-        ],
-        '#ffb547',
-    );
+/** The access card everyone wears: a short thin strap and a small card on top. */
+function accessCard(k: Kit, f: Frame, top: number, s: number) {
+    const swing = 0.25 * Math.sin(s * 6);
+    const strap = child(f, [0, top], swing);
     line(
         k,
-        f,
+        strap,
         [
-            [0, -18],
-            [0, -24],
+            [-1.6, 0],
+            [0, -3.5],
+            [1.6, 0],
         ],
-        ['#9aa3b5', 1.2],
+        ['#7fb4ff', 0.5],
     );
-    circle(k, f, [0, -25, 1.6], '#ff5a4a');
-    shape(
-        k,
-        f,
-        [
-            [-10, 6],
-            [-18, 14],
-            [-10, 12],
-        ],
-        '#59627f',
-    );
-};
-
-const camera: Draw = (k, f, s) => {
-    const flash = s >= 0 && s < 0.15 ? 1 - s / 0.15 : 0;
-    rect(k, f, [-16, -10, 32, 22, 3], '#3d4560');
-    rect(k, f, [-10, -14, 10, 5, 1.5], '#3d4560');
-    circle(k, f, [2, 1, 8], '#c9cfdb');
-    circle(k, f, [2, 1, 5], '#1b1e29');
-    circle(k, f, [11, -6, 1.6], '#ffcf5a');
-    if (flash > 0) {
-        circle(k, f, [2, 1, 26 * flash + 6], alpha('#ffffff', 0.7 * flash), {
-            layer: { key: 'credits-camera-flash', blend: 'screen' },
-        });
-    }
-};
-
-const lamp: Draw = (k, f, s) => {
-    const buzz = goodbye(s);
-    if (buzz > 0) {
-        circle(k, f, [0, -4, 18], alpha('#ff5a4a', 0.45 * buzz), {
-            layer: { key: 'credits-lamp-glow', blend: 'screen' },
-        });
-    }
-    shape(
-        k,
-        f,
-        Array.from({ length: 11 }, (_, j): [number, number] => {
-            const a = Math.PI + (j / 10) * Math.PI;
-            return [Math.cos(a) * 10, 4 + Math.sin(a) * 14];
-        }),
-        buzz > 0 ? '#ff7a6a' : '#d2453a',
-    );
-    rect(k, f, [-13, 4, 26, 8, 2], '#3d4560');
-};
-
-const DRAWS: Partial<Record<Message, Draw>> = {
-    'credits.sfx.copier': copier,
-    'credits.sfx.paper': paper,
-    'credits.sfx.water': bucket,
-    'credits.sfx.typing': keyboard,
-    'credits.sfx.chair': wheels,
-    'credits.sfx.chime': bell,
-    'credits.sfx.door': door,
-    'credits.sfx.impact': box,
-    'credits.sfx.wind': fan,
-    'credits.sfx.wings': bird,
-    'credits.sfx.parrot': parrot,
-    'credits.sfx.shutter': camera,
-    'credits.sfx.fail': lamp,
-};
-
-/** The access card everyone wears; decoration only, the reader shows the credit. */
-function accessCard(k: Kit, f: Frame) {
-    line(
-        k,
-        f,
-        [
-            [-6, -12],
-            [-12, 3],
-        ],
-        ['#7fb4ff', 0.9],
-    );
-    line(
-        k,
-        f,
-        [
-            [4, -12],
-            [-2, 3],
-        ],
-        ['#7fb4ff', 0.9],
-    );
-    const card = child(f, [-14, 3], -0.15);
-    rect(k, card, [-5, 0, 10, 7, 1], '#f4ead5');
-    rect(k, card, [-5, 0, 10, 2.2, 1], '#ffb547');
+    rect(k, strap, [-3, -7.6, 6, 4.2, 0.6], '#f4ead5');
+    rect(k, strap, [-3, -7.6, 6, 1.4, 0.6], '#ffb547');
 }
 
-/** One commuter: slumped in the queue, perky after its tap. */
+/** One commuter standing on `f` (its feet): slumped in the queue, perky after its tap. */
 export function drawCommuter(
     k: Kit,
     f: Frame,
     object: Message,
     s: number,
 ): void {
-    const draw = DRAWS[object];
-    if (!draw) {
+    const art = ART[object];
+    if (!art) {
         return;
     }
-    const slump = droop(s);
-    const body = child(f, [0, 0], 0.12 * slump, [1, 1 - 0.1 * slump]);
-    draw(k, body, s);
-    if (object !== 'credits.sfx.paper' || s < 0.1) {
-        accessCard(k, body);
-    }
+    const slump = art.flies ? 0 : droop(s);
+    const body = child(f, [0, 0], -0.1 * slump, [1, 1 - 0.1 * slump]);
+    art.draw(k, body, s);
+    accessCard(k, body, -art.top, s);
 }

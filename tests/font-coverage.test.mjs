@@ -72,6 +72,24 @@ test('every font subset carries the glyphs of the copy it draws in both language
         );
     }
 });
+test('every word on the card reader screen, noises included, is in the label font', () => {
+    const keys = keysWith(
+        'credits.sfx.',
+        'credits.says.',
+        'credits.tapToLeave',
+        'credits.readerBye',
+    );
+    assert.equal(keysWith('credits.says.').length, 14, 'one noise per source');
+    const cmap = codepoints(FILES[LABEL_FONT]);
+    const missing = entries(keys)
+        .flatMap((text) => [...fitGlyphs(text)])
+        .filter((c) => c.trim() && !cmap.has(c.codePointAt(0)));
+    assert.deepEqual(
+        missing,
+        [],
+        'run node scripts/subset-fonts.mjs to add the missing glyphs',
+    );
+});
 test('the subsets keep Latin letters and digits for keys and English copy', () => {
     for (const path of Object.values(FILES)) {
         const cmap = codepoints(path);

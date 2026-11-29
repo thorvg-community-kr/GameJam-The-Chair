@@ -17,14 +17,22 @@ export type CreditTrack = {
 };
 /** Where in the game a sound's object lives; the commuters leave in these waves. */
 export type CreditWave = 'office' | 'building' | 'sky' | 'reader';
-/** A sound-effect source: the in-game object, its author and where it came from. */
+/**
+ * A sound-effect source: the in-game object, the noise it makes and who to
+ * credit. `author` is the person who recorded it, or null when the site
+ * itself made it; then the site's page title (with its catalogue `number`)
+ * is shown.
+ */
 export type CreditSound = {
     object: Message;
-    author: string;
+    says: Message;
     site: string;
     licence: string;
     wave: CreditWave;
-};
+} & (
+    | { author: string; title?: undefined; number?: undefined }
+    | { author: null; title: string; number?: string }
+);
 export type CreditFont = { name: string; prop: Message };
 
 export type Credits = {
@@ -114,6 +122,7 @@ export const CREDITS: Credits = {
     sounds: [
         {
             object: 'credits.sfx.copier',
+            says: 'credits.says.copier',
             author: 'Noetech',
             site: FREESOUND,
             licence: CC0,
@@ -121,6 +130,7 @@ export const CREDITS: Credits = {
         },
         {
             object: 'credits.sfx.paper',
+            says: 'credits.says.paper',
             author: 'waterboy920',
             site: FREESOUND,
             licence: CC0,
@@ -128,6 +138,7 @@ export const CREDITS: Credits = {
         },
         {
             object: 'credits.sfx.water',
+            says: 'credits.says.water',
             author: 'LPA134',
             site: FREESOUND,
             licence: CC0,
@@ -135,13 +146,17 @@ export const CREDITS: Credits = {
         },
         {
             object: 'credits.sfx.typing',
-            author: SFXMINT,
+            says: 'credits.says.typing',
+            author: null,
+            title: 'Laptop Soft Keyboard Typing 63',
+            number: '63',
             site: SFXMINT,
             licence: CC0,
             wave: 'office',
         },
         {
             object: 'credits.sfx.chair',
+            says: 'credits.says.chair',
             author: 'SpliceSound',
             site: FREESOUND,
             licence: CC0,
@@ -149,27 +164,37 @@ export const CREDITS: Credits = {
         },
         {
             object: 'credits.sfx.chime',
-            author: SFXMINT,
+            says: 'credits.says.chime',
+            author: null,
+            title: 'Positive Notification Chime 75',
+            number: '75',
             site: SFXMINT,
             licence: CC0,
             wave: 'building',
         },
         {
             object: 'credits.sfx.door',
-            author: SFXMINT,
+            says: 'credits.says.door',
+            author: null,
+            title: 'Soft Latch Door Closing 15',
+            number: '15',
             site: SFXMINT,
             licence: CC0,
             wave: 'building',
         },
         {
             object: 'credits.sfx.impact',
-            author: SFXMINT,
+            says: 'credits.says.impact',
+            author: null,
+            title: 'Dull Wall Thud 82',
+            number: '82',
             site: SFXMINT,
             licence: CC0,
             wave: 'building',
         },
         {
             object: 'credits.sfx.wind',
+            says: 'credits.says.wind',
             author: 'sqeeeek',
             site: FREESOUND,
             licence: CC0,
@@ -177,6 +202,7 @@ export const CREDITS: Credits = {
         },
         {
             object: 'credits.sfx.wings',
+            says: 'credits.says.wings',
             author: 'IENBA',
             site: FREESOUND,
             licence: CC0,
@@ -184,13 +210,17 @@ export const CREDITS: Credits = {
         },
         {
             object: 'credits.sfx.parrot',
-            author: SFXMINT,
+            says: 'credits.says.parrot',
+            author: null,
+            title: 'Loud Parrot Squawk 04',
+            number: '04',
             site: SFXMINT,
             licence: CC0,
             wave: 'sky',
         },
         {
             object: 'credits.sfx.shutter',
+            says: 'credits.says.shutter',
             author: 'Flem0527',
             site: FREESOUND,
             licence: CC0,
@@ -198,14 +228,19 @@ export const CREDITS: Credits = {
         },
         {
             object: 'credits.sfx.fail',
-            author: MILDLY,
+            says: 'credits.says.fail',
+            author: null,
+            title: 'Error Buzz',
             site: MILDLY,
             licence: CC0,
             wave: 'sky',
         },
         {
             object: 'credits.sfx.access',
-            author: SFXMINT,
+            says: 'credits.says.access',
+            author: null,
+            title: 'Keycard Swipe Access Granted 01',
+            number: '01',
             site: SFXMINT,
             licence: CC0,
             wave: 'reader',
@@ -219,3 +254,15 @@ export const CREDITS: Credits = {
     fontLicence: 'SIL OFL 1.1',
     thanks: ['ThorVG Community'],
 };
+
+/** Who the reader screen credits: the recordist, or the site's own title. */
+export const soundHolder = (sound: CreditSound): string =>
+    sound.author ?? sound.title;
+
+/** The site tag, with the catalogue number unless the title already says it. */
+export function soundTag(sound: CreditSound): string {
+    const { number, title } = sound;
+    return number && !title.endsWith(number)
+        ? `${sound.site} #${number}`
+        : sound.site;
+}

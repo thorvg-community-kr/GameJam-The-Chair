@@ -266,10 +266,14 @@ export function orbitEpilogueScene(): PreviewScene {
 
 const CREDITS_FROM = ORBIT_ENDING.ultraWide - 1;
 const COWORKER_MARKERS: Array<[keyof typeof COWORKER_BEATS, string]> = [
+    ['idle', '② Idle: tap your card to clock out'],
     ['office', '② Wave 1: office'],
+    ['lampOff', '② Wave 1 home: a lamp clicks off'],
     ['building', '② Wave 2: building and rooftop'],
     ['sky', '② Wave 3: sky and orbit'],
+    ['bye', '② Good work today'],
     ['reader', '② The reader taps itself out'],
+    ['home', '② The 14th light on Earth'],
     ['bow', '② Empty: the chair bows'],
 ];
 const CREDIT_MARKERS: Array<
