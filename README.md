@@ -63,7 +63,11 @@ Both members contributed across shared areas.
 ## Credits
 
 - Rendering: [ThorVG](https://github.com/thorvg/thorvg) and ThorVG WebCanvas.
+- Made by leedonggyu1848 and juyonLee00 (game design, programming, art and animation, sound design).
+- Music: Cyberpunk Beauty (Tarush Singhal), Two Left Socks (congusbongus), Sunset Walk (KiluaBoy), Once Upon a Time (TAD) and Synthwave House Loop (Fupi) and the ending theme Up in the Sky (Memoraphile), all CC0 from OpenGameArt; the end credits reprise Two Left Socks. See [music sources](assets/bgm/README.md).
+- Sound effects: Noetech, LPA134, waterboy920, SpliceSound, Flem0527, sqeeeek and IENBA on Freesound, SFXMint, and Mildly Useless, all CC0. See [sound sources](assets/sound/README.md).
 - Fonts: Black Han Sans, Do Hyeon, and Jua, licensed under SIL OFL 1.1. See [font licenses](src/assets/fonts/).
+- Special thanks: ThorVG Community.
 - Created for the OSSCA ThorVG Game Jam.
 - Project license: [MIT](LICENSE).
 

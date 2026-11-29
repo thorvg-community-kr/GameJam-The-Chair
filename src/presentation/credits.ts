@@ -4,7 +4,7 @@ import { CREDITS_CLOSE, CREDITS_END } from '../render/scene/orbit/credits';
 import type { GameSnapshot } from '../game/game';
 
 const { credits } = STAGE_FIVE;
-/** Ending seconds of the credits; the roll's end follows its content. */
+/** Ending seconds of the credits; their length comes from the cut timeline. */
 export const CREDITS_TIMING = {
     from: credits.from,
     end: CREDITS_END,

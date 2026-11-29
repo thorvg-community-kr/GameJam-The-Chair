@@ -142,7 +142,7 @@ test('parking at the orbit door switches to the ending theme', () => {
     );
 });
 
-test('the ending theme fades out to end with the last credit and the title brings back its theme', () => {
+test('the ending theme plays through the epilogue, then the credits reprise Two Left Socks until they end', () => {
     const at = (t) =>
         musicTrack(
             {
@@ -152,11 +152,41 @@ test('the ending theme fades out to end with the last credit and the title bring
             },
             false,
         );
-    const { end } = CREDITS_TIMING;
-    assert.equal(at(end - MUSIC_FADE - 0.01), 'ending');
+    const { from, end, closing } = CREDITS_TIMING;
+    assert.equal(
+        musicTrack(
+            { mode: 'play', stage: 5, orbit: { phase: 'entry' } },
+            false,
+        ),
+        'stage5',
+    );
+    assert.equal(at(0), 'ending', 'parked');
+    assert.equal(at(from - 0.01), 'ending', 'through the epilogue');
+    assert.equal(at(from), 'credits', 'from the first credit');
+    assert.equal(at(end - MUSIC_FADE - 0.01), 'credits');
     assert.equal(at(end - MUSIC_FADE), null, 'silent by the time it ends');
-    assert.equal(at(end + 1), null);
+    assert.equal(at(closing + 0.3), null, 'a skip fades out to the title');
     assert.equal(musicTrack({ mode: 'intro', stage: 1 }, false), 'start');
+});
+
+test('the credits reprise the stage 1-2 song from its start, on a voice of its own', () => {
+    const music = createMusic(1);
+    created.length = 0;
+    music.play('stage1-2');
+    settle(music);
+    const stage = created.at(-1);
+    stage.currentTime = 42;
+    music.play('ending');
+    settle(music);
+    const ending = created.at(-1);
+    assert.match(ending.src, /ending\.m4a/, 'the ending keeps its own theme');
+    music.play('credits');
+    const credits = created.at(-1);
+    assert.notEqual(credits, stage, 'a separate voice');
+    assert.equal(credits.src, stage.src, 'the same song');
+    assert.match(credits.src, /stage1-2\.m4a/);
+    assert.equal(credits.currentTime, 0, 'from the top');
+    music.destroy();
 });
 
 test('a track blocked by autoplay stays silent and fades in after unlocking', () => {

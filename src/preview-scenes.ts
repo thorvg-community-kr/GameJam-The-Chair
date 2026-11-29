@@ -489,7 +489,7 @@ export const previewScenes: readonly PreviewRegistration[] = (
         },
         {
             id: 'orbit-ending-credits',
-            label: 'Orbit · Credits: ultra-wide, the roll, the gag and back to the title',
+            label: 'Orbit · Clock-out credits: six cuts and back to the title',
             create: () => orbitCreditsScene(),
         },
         {

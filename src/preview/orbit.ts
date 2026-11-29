@@ -3,9 +3,13 @@ import { recordedScene, capture, stepGame, moveToward } from './recording';
 import { parseState, createGame } from '../game/game';
 import { STAGE_FIVE } from '../game/stages/orbit/data';
 import { createEffects } from '../render/effects';
-import { CREDITS_CLOSE, CREDITS_END } from '../render/scene/orbit/credits';
+import {
+    CREDIT_CUTS,
+    CREDITS_CLOSE,
+    CREDITS_END,
+} from '../render/scene/orbit/credits';
+import { COWORKER_BEATS } from '../render/scene/orbit/credits/coworkers';
 import { ORBIT_ENDING } from '../render/scene/orbit/ending';
-import { WIDE_GAG } from '../render/scene/orbit/epilogue-staging';
 
 import type { PreviewScene } from './types';
 import type { Input } from '../game/types';
@@ -261,6 +265,25 @@ export function orbitEpilogueScene(): PreviewScene {
 }
 
 const CREDITS_FROM = ORBIT_ENDING.ultraWide - 1;
+const COWORKER_MARKERS: Array<[keyof typeof COWORKER_BEATS, string]> = [
+    ['office', '② Wave 1: office'],
+    ['building', '② Wave 2: building and rooftop'],
+    ['sky', '② Wave 3: sky and orbit'],
+    ['reader', '② The reader taps itself out'],
+    ['bow', '② Empty: the chair bows'],
+];
+const CREDIT_MARKERS: Array<
+    [Exclude<keyof typeof CREDIT_CUTS, 'end'>, string]
+> = [
+    ['badges', '① Badges: stamps, overtime overflow'],
+    ['shock', '① Close-up: the chair jumps back, then sighs'],
+    ['pat', '① The chair pats the badge'],
+    ['coworkers', '② Coworkers tap out (sound credits)'],
+    ['playlist', '③ Office radio: the chair dances'],
+    ['fonts', '④ Closing time (fonts)'],
+    ['thanks', '⑤ ThorVG · Special thanks'],
+    ['clockout', '⑥ Clock out: bang, Off work 18:00'],
+];
 /**
  * The ultra-wide cut, the credits roll and the return to the title. Like the
  * game page, it closes the credits when the roll is over, or skips early.
@@ -292,15 +315,18 @@ export function orbitCreditsScene(skip = false): PreviewScene {
         ...(skip
             ? [{ at: at(closeAt), label: 'Skip pressed · short fade' }]
             : [
-                  {
-                      at: at(E.ultraWide + WIDE_GAG.at),
-                      label: 'Gag: the chair creeps closer, he flinches',
-                  },
-                  { at: at(CREDITS_END), label: 'Credits end: last line gone' },
-                  { at: at(closeAt), label: 'Fade to black' },
+                  ...CREDIT_MARKERS.map(([cut, label]) => ({
+                      at: at(E.credits + CREDIT_CUTS[cut]),
+                      label,
+                  })),
+                  ...COWORKER_MARKERS.map(([beat, label]) => ({
+                      at: at(E.credits + COWORKER_BEATS[beat]),
+                      label,
+                  })),
+                  { at: at(CREDITS_END), label: 'Credits end · fade to black' },
               ]),
         { at: at(closeAt + fade), label: 'Title' },
-    ];
+    ].sort((a, b) => a.at - b.at);
     let closed = false;
     for (let i = 0; i < (closeAt + fade + 1 - CREDITS_FROM) * 60; i++) {
         if (!closed && CREDITS_FROM + i / 60 >= closeAt) {
@@ -314,7 +340,7 @@ export function orbitCreditsScene(skip = false): PreviewScene {
         skip ? 'orbit-ending-credits-skip' : 'orbit-ending-credits',
         skip
             ? 'Orbit · Credits skipped: short fade to the title'
-            : 'Orbit · Credits: ultra-wide, the roll, the gag and back to the title',
+            : 'Orbit · Clock-out credits: six cuts and back to the title',
         0,
         markers,
         frames,

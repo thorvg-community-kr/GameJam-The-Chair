@@ -64,7 +64,11 @@
 ## 크레딧
 
 - 렌더링: [ThorVG](https://github.com/thorvg/thorvg) 및 ThorVG WebCanvas.
+- 제작: leedonggyu1848, juyonLee00 (게임 기획, 프로그래밍, 아트와 애니메이션, 사운드 디자인).
+- 음악: Cyberpunk Beauty(Tarush Singhal), Two Left Socks(congusbongus), Sunset Walk(KiluaBoy), Once Upon a Time(TAD), Synthwave House Loop(Fupi), 엔딩 테마 Up in the Sky(Memoraphile). 모두 OpenGameArt의 CC0 음원입니다. 엔딩 크레딧에서는 Two Left Socks를 다시 틉니다. [음악 출처](assets/bgm/README.md)를 참고하세요.
+- 효과음: Freesound의 Noetech, LPA134, waterboy920, SpliceSound, Flem0527, sqeeeek, IENBA, 그리고 SFXMint, Mildly Useless. 모두 CC0입니다. [효과음 출처](assets/sound/README.md)를 참고하세요.
 - 글꼴: Black Han Sans, Do Hyeon, Jua. SIL OFL 1.1 라이선스를 따릅니다. [글꼴 라이선스](src/assets/fonts/)를 참고하세요.
+- 특별히 감사한 분들: ThorVG Community.
 - OSSCA ThorVG 게임잼을 위해 제작했습니다.
 - 프로젝트 라이선스: [MIT](LICENSE).
 

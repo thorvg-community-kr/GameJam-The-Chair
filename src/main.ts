@@ -418,8 +418,8 @@ function teardown() {
     renderer?.destroy();
     perf.destroy();
 }
-// The roll's length follows the credits content, which only the presentation
-// knows; closing is a recorded command, so replays end the same way.
+// The credits' length is owned by the presentation, not the core;
+// closing is a recorded command, so replays end the same way.
 function closeFinishedCredits() {
     if (game.status().stage === 5 && creditsFinished(game.getSnapshot())) {
         game.closeCredits();
