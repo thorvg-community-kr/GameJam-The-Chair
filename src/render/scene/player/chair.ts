@@ -30,33 +30,7 @@ export function playerChair(ctx: RenderCtx): void {
             c: '#394657',
         });
     }
-    ctx.rod(0, -4, 0, 16, {
-        w: 6,
-        c: C.steel,
-    });
-    ctx.rod(-29, 21, 0, 13, {
-        w: 5,
-        c: C.steel,
-    });
-    ctx.rod(0, 13, 29, 21, {
-        w: 5,
-        c: C.steel,
-    });
-    for (const x of [-27, 27]) {
-        ctx.ellipse(x, 23, 7, 8, {
-            c: '#3f4650',
-        });
-        ctx.rod(
-            x - 3 * Math.cos(ctx.wheel),
-            23 - 3 * Math.sin(ctx.wheel),
-            x + 3 * Math.cos(ctx.wheel),
-            23 + 3 * Math.sin(ctx.wheel),
-            {
-                w: 1,
-                c: '#9197a2',
-            },
-        );
-    }
+    chairWheelBase(ctx, C.steel, ctx.wheel);
     backrest(ctx);
     ctx.rect(-30, -15, 62, 12, '#6f7687');
     ctx.rod(-15, -22, -15, -8, {
@@ -68,6 +42,40 @@ export function playerChair(ctx: RenderCtx): void {
         c: C.steel,
     });
     ctx.rotation = rotation;
+}
+/** Gas column, legs and wheels turned by `wheel`; also clocks out in the credits. */
+export function chairWheelBase(
+    ctx: RenderCtx,
+    steel: string,
+    wheel: number,
+): void {
+    ctx.rod(0, -4, 0, 16, {
+        w: 6,
+        c: steel,
+    });
+    ctx.rod(-29, 21, 0, 13, {
+        w: 5,
+        c: steel,
+    });
+    ctx.rod(0, 13, 29, 21, {
+        w: 5,
+        c: steel,
+    });
+    for (const x of [-27, 27]) {
+        ctx.ellipse(x, 23, 7, 8, {
+            c: '#3f4650',
+        });
+        ctx.rod(
+            x - 3 * Math.cos(wheel),
+            23 - 3 * Math.sin(wheel),
+            x + 3 * Math.cos(wheel),
+            23 + 3 * Math.sin(wheel),
+            {
+                w: 1,
+                c: '#9197a2',
+            },
+        );
+    }
 }
 const BACKREST_PIVOT: [number, number] = [-24, -12];
 function backrest(ctx: RenderCtx) {

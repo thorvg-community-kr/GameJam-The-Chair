@@ -110,7 +110,8 @@ function cabinActors(ctx: RenderCtx, start: number) {
     });
     ctx.commands.push(...visible);
 }
-function liftDoors(ctx: RenderCtx, x: number, aperture: number) {
+/** The lift's sliding doors, `aperture` 0 shut to 1 open; also used by the credits. */
+export function liftDoors(ctx: RenderCtx, x: number, aperture: number): void {
     for (const side of [-1, 1]) {
         const left = side < 0 ? x - 100 : x + aperture * 99;
         ctx.gradientPolygon(
@@ -245,9 +246,7 @@ function liftShaft(ctx: RenderCtx) {
         departure.kind === 'descending'
             ? Math.min(1, departure.age / CHAIR_DEPARTURE.descending) * 165
             : 0;
-    ctx.rect(lx - 115, 175, 230, 245, '#536b77');
-    ctx.rect(lx - 105, 185, 210, 235, '#263b48');
-    ctx.rect(lx - 100, 185 + drop, 200, 235 - drop, '#354d5b');
+    liftCar(ctx, lx, drop);
     if (departure.kind !== 'descending') {
         liftDoors(
             ctx,
@@ -257,9 +256,7 @@ function liftShaft(ctx: RenderCtx) {
     }
     chairPictogram(ctx, lx, 'lift');
     if (c.lift.kind === 'arriving') {
-        ctx.ellipse(lx + 138, 277, 7, 7, {
-            c: Math.sin(ctx.t * 8) > 0 ? '#f2d191' : '#aa9475',
-        });
+        liftArrivalLamp(ctx, lx + 138, 277, ctx.t);
         ctx.polygon(
             [
                 [lx - 130, 437],
@@ -269,6 +266,23 @@ function liftShaft(ctx: RenderCtx) {
             '#eed39a',
         );
     }
+}
+/** Lift frame and the car `drop` units down the shaft; also used by the credits. */
+export function liftCar(ctx: RenderCtx, lx: number, drop: number): void {
+    ctx.rect(lx - 115, 175, 230, 245, '#536b77');
+    ctx.rect(lx - 105, 185, 210, 235, '#263b48');
+    ctx.rect(lx - 100, 185 + drop, 200, 235 - drop, '#354d5b');
+}
+/** The lamp that blinks while the lift arrives; also used by the credits. */
+export function liftArrivalLamp(
+    ctx: RenderCtx,
+    x: number,
+    y: number,
+    t: number,
+): void {
+    ctx.ellipse(x, y, 7, 7, {
+        c: Math.sin(t * 8) > 0 ? '#f2d191' : '#aa9475',
+    });
 }
 function corridorExit(ctx: RenderCtx) {
     const { state } = ctx;

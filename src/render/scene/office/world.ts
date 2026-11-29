@@ -1,5 +1,6 @@
 import { cleaningDraw, person } from './cleaning';
 import { monitorDraw } from './monitor';
+import { officeCopierBody, officeSheet } from './props';
 import { roofFor, roofShape } from './skyline';
 import { urgentCopierDraw, urgentPapersDraw } from './urgent-copier';
 import { windowView } from './window-view';
@@ -282,52 +283,7 @@ function drawOfficePeople(ctx: RenderCtx) {
     cleaningDraw(ctx, cleaner);
 }
 function drawOfficeCopier(ctx: RenderCtx) {
-    const F = ctx.F;
-    const copier = ctx.copier;
-    const t = ctx.t;
-    const x = copier.x;
-    ctx.ellipse(x + 3, F - 20, 61, 4.2, {
-        c: '#515c6d56',
-    });
-    ctx.rect(x - 56, F - 108, 112, 88, '#c6c9bf');
-    ctx.rect(x - 48, F - 96, 40, 61, '#aeb7b5');
-    ctx.rect(x - 1, F - 96, 47, 22, '#717f88');
-    const charging = copier.burst > 0;
-    ctx.rect(x + 6, F - 91, 21, 9, charging ? '#edc883' : '#9fbdad');
-    if (charging) {
-        for (const dx of [-34, -10, 14, 38]) {
-            ctx.ellipse(x + dx, F - 103, 7, 4, {
-                c: '#6a7880',
-            });
-            ctx.rod(x + dx, F - 106, x + dx + Math.sin(t * 22) * 4, F - 100, {
-                w: 2,
-                c: '#e4d8b6',
-            });
-        }
-        ctx.polygon(
-            [
-                [x - 71, F - 125],
-                [x - 61, F - 139],
-                [x - 51, F - 125],
-            ],
-            '#edd0a1',
-        );
-    }
-    ctx.rect(x - 56, F - 120, 112, 12, '#dcdccc');
-    ctx.polygon(
-        [
-            [x - 45, F - 121],
-            [x + 35, F - 132],
-            [x + 48, F - 151],
-            [x - 35, F - 143],
-        ],
-        '#e7e4d6',
-    );
-    ctx.rect(x - 65, F - 91, 22, 7, '#333d49');
-    ctx.rect(x + 42, F - 91, 23, 7, '#333d49');
-    for (let j = 0; j < 3; j++) {
-        ctx.rect(x - 37, F - 70 + j * 11, 22, 3, '#737f87');
-    }
+    officeCopierBody(ctx, ctx.copier.x, ctx.F, ctx.copier.burst > 0, ctx.t);
     urgentCopierDraw(ctx);
 }
 function drawOfficePapers(ctx: RenderCtx) {
@@ -337,17 +293,9 @@ function drawOfficePapers(ctx: RenderCtx) {
         if (z.volley >= URGENT_VOLLEY_ID) {
             continue;
         }
-        ctx.withTransform({ ox: z.x, oy: z.y, rotation: z.a }, () => {
-            ctx.rect(-10, -6, 20, 12, C.paper);
-            ctx.rod(-6, -2, 6, -2, {
-                w: 1,
-                c: '#9a9e9d',
-            });
-            ctx.rod(-6, 2, 3, 2, {
-                w: 1,
-                c: '#b3b3a7',
-            });
-        });
+        ctx.withTransform({ ox: z.x, oy: z.y, rotation: z.a }, () =>
+            officeSheet(ctx, C.paper),
+        );
     }
     urgentPapersDraw(ctx, papers);
 }

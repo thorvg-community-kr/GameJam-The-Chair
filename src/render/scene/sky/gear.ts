@@ -239,6 +239,14 @@ function tower(ctx: RenderCtx, h: SkyHazard) {
     });
 }
 const ART = { monitor, keyboard, mouse, tower };
+/** One piece of floating office gear at the current transform. */
+export function gearItemArt(
+    ctx: RenderCtx,
+    item: keyof typeof ART,
+    h: SkyHazard,
+): void {
+    ART[item](ctx, h);
+}
 export function skyGearArt(ctx: RenderCtx, gear: readonly SkyHazard[]): void {
     if (!gear.length) {
         return;

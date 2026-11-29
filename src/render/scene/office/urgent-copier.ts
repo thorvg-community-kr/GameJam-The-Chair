@@ -36,7 +36,25 @@ export function urgentCopierDraw(ctx: RenderCtx): void {
         scanning,
         progress,
     });
-    const lampY = F - 206;
+    warningLamp(ctx, bx, F - 206, awake, t);
+    if (scanning && ctx.mode === 'play') {
+        speechBurst(
+            ctx,
+            x,
+            F - 262,
+            translate('copier.urgent', ctx.locale),
+            Math.min(1, progress * 6),
+        );
+    }
+}
+/** The red warning beacon, sweeping its beams while `awake`; also used by the credits. */
+export function warningLamp(
+    ctx: RenderCtx,
+    bx: number,
+    lampY: number,
+    awake: boolean,
+    t: number,
+): void {
     ctx.rect(bx - 6, lampY + 6, 12, 10, '#2c333f');
     ctx.ellipse(bx, lampY, 11, 9, {
         c: awake ? '#ff4b3e' : '#7a3b38',
@@ -83,15 +101,6 @@ export function urgentCopierDraw(ctx: RenderCtx): void {
             ]),
         );
         ctx.endLayer();
-    }
-    if (scanning && ctx.mode === 'play') {
-        speechBurst(
-            ctx,
-            x,
-            F - 262,
-            translate('copier.urgent', ctx.locale),
-            Math.min(1, progress * 6),
-        );
     }
 }
 function urgentCopierDrawDetails2(

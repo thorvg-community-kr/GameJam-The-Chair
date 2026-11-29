@@ -156,21 +156,30 @@ function column(ctx: RenderCtx, x: number, top: number, bottom: number) {
 const CEILING_LAMPS = [-180, -30, 120, 270];
 export function rooftopCeilingLight(ctx: RenderCtx): void {
     for (const x of CEILING_LAMPS) {
-        ctx.gradientPolygon(
-            [
-                [x - 4, -39],
-                [x + 70, -39],
-                [x + 117, 312],
-                [x - 51, 312],
-            ],
-            ctx.gradientFill(0, -39, 0, 312, {
-                stops: [
-                    [0, '#ffe0a426'],
-                    [1, '#ffe0a400'],
-                ],
-            }),
-        );
+        ceilingLampBeam(ctx, x);
     }
+}
+/** The soft cone under one fluorescent ceiling lamp; also used by the credits. */
+export function ceilingLampBeam(ctx: RenderCtx, x: number): void {
+    ctx.gradientPolygon(
+        [
+            [x - 4, -39],
+            [x + 70, -39],
+            [x + 117, 312],
+            [x - 51, 312],
+        ],
+        ctx.gradientFill(0, -39, 0, 312, {
+            stops: [
+                [0, '#ffe0a426'],
+                [1, '#ffe0a400'],
+            ],
+        }),
+    );
+}
+/** One fluorescent ceiling lamp, its tube lit or off; also used by the credits. */
+export function ceilingLamp(ctx: RenderCtx, x: number, lit = true): void {
+    ctx.rect(x - 5, -54, 76, 15, '#26394f');
+    ctx.rect(x, -50, 66, 5, lit ? '#f8d8a2' : '#5d6470');
 }
 export function rooftopWalls(ctx: RenderCtx): void {
     wallPanels(ctx, -400, -72, 850, 492);
@@ -184,8 +193,7 @@ export function rooftopWalls(ctx: RenderCtx): void {
         c: '#b0b9c4',
     });
     for (const x of CEILING_LAMPS) {
-        ctx.rect(x - 5, -54, 76, 15, '#26394f');
-        ctx.rect(x, -50, 66, 5, '#f8d8a2');
+        ceilingLamp(ctx, x);
     }
     for (const x of [-110, 218]) {
         ctx.rect(x, 258, 61, 145, '#233a53');

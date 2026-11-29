@@ -978,9 +978,21 @@ function drawBucket(ctx: RenderCtx, bucket: BucketPose) {
     const left = ctx.cleaning.spilled
         ? 1 - ctx.clamp(ctx.state.bucketAge / 1.2, 0, 1)
         : 1;
-    ctx.ox = bucket.origin[0];
-    ctx.oy = bucket.origin[1];
-    ctx.rotation = bucket.angle;
+    mopBucket(ctx, bucket.origin, bucket.angle, left);
+}
+/**
+ * The cleaner's wheeled mop bucket, its wheels on `origin`, tipped by `angle`
+ * and `left` (0..1) full of water; also clocks out in the credits.
+ */
+export function mopBucket(
+    ctx: RenderCtx,
+    origin: Vector,
+    angle: number,
+    left: number,
+): void {
+    ctx.ox = origin[0];
+    ctx.oy = origin[1];
+    ctx.rotation = angle;
     ctx.polygon(
         [
             [-23, -50],

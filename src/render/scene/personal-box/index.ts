@@ -8,6 +8,14 @@ export function personalBox(ctx: RenderCtx): void {
     ctx.oy = PERSONAL_BOX.y;
     ctx.rotation = 0;
     ctx.localScale = PERSONAL_BOX.scale;
+    personalBoxArt(ctx);
+    ctx.ox = ox;
+    ctx.oy = oy;
+    ctx.rotation = rotation;
+    ctx.localScale = localScale;
+}
+/** The packed carton at the current transform; also clocks out in the credits. */
+export function personalBoxArt(ctx: RenderCtx): void {
     ctx.ellipse(58, 56, 76, 5, {
         c: '#23394f55',
     });
@@ -40,10 +48,6 @@ export function personalBox(ctx: RenderCtx): void {
     plant(ctx);
     cartonFront(ctx);
     personalBoxBadge(ctx);
-    ctx.ox = ox;
-    ctx.oy = oy;
-    ctx.rotation = rotation;
-    ctx.localScale = localScale;
 }
 function cartonFront(ctx: RenderCtx) {
     ctx.gradientPolygon(

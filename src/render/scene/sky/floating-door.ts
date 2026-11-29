@@ -40,7 +40,7 @@ export function floatingDoors(ctx: RenderCtx): void {
                 rotation: Math.sin(t * 0.42) * 0.08 * (1 - open),
                 localScale: 0.95,
             },
-            () => drawDoor(ctx, open),
+            () => floatingDoorArt(ctx, open),
         );
     }
 }
@@ -75,7 +75,8 @@ const FLAKES: ReadonlyArray<[number, number, number, number]> = [
     [0.06, 0.8, 2.5, 5],
 ];
 
-function drawDoor(ctx: RenderCtx, open: number) {
+/** The stage 4 floating door, `open` 0..1; also the credits' way home. */
+export function floatingDoorArt(ctx: RenderCtx, open: number): void {
     const hw = DOOR.w / 2;
     const hh = DOOR.h / 2;
     ctx.rect(-hw - 8, -hh - 8, DOOR.w + 16, DOOR.h + 12, WOOD.frame);
