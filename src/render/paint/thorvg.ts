@@ -1,6 +1,6 @@
 import { PaintChanges, needsUpdate } from './changes';
 import { effectScaleForArea } from '../perf';
-import { canvasBox } from './commands';
+import { canvasBox, onCanvas } from './commands';
 import { lottieSource } from '../lottie';
 
 import type { RenderStats } from '../perf';
@@ -1055,7 +1055,7 @@ function syncTopShape(
     bucket: TopBucket,
     cmd: PathCommand,
 ) {
-    if (!canvasBox(cmd, ctx.W, ctx.H)) {
+    if (!onCanvas(cmd, ctx.W, ctx.H)) {
         return;
     }
     let s = bucket.shapes.at(bucket.used);

@@ -8,6 +8,9 @@ const {
     drawSky,
     drawTitle,
     drawWorld,
+    onCanvas,
+    canvasBox,
+    commandBounds,
     drawRooftop,
     puffCloud,
     CLOUD_TONES,
@@ -15,6 +18,8 @@ const {
 } = await loadSource(`
     export { createGame } from './src/game/game';
     export { createRenderCtx } from './tests/support/render-context';
+    export { canvasBox, onCanvas } from './src/render/paint/commands';
+    export { commandBounds } from './src/render/scene/opening/clock';
     export { drawWorld } from './src/render/scene/office/world';
     export { drawTitle } from './src/render/scene/shared/title';
     export { drawSky } from './src/render/scene/sky';
@@ -213,4 +218,90 @@ test('cached skyline follows the seed, camera, lighting and time on replay seeks
     assert.equal(city(1, 5, 1, 0)[0].points[0][0], night[0].points[0][0] - 5);
     assert.notDeepEqual(geometry(city(93, 0, 1, 0)), geometry(night));
     assert.deepEqual(city(1, 0, 1, 0), night);
+});
+
+test('fast shape visibility agrees with layer culling and includes curves and stroke width', () => {
+    const path = {
+        kind: 'path',
+        points: [[-12, 20]],
+        curves: [[-18, 4, 11, 65, -2, 11]],
+        fill: null,
+        stroke: { width: 4, color: '#000000' },
+    };
+    assert.deepEqual(commandBounds(path), {
+        left: -21,
+        top: 1,
+        right: 14,
+        bottom: 68,
+    });
+    assert.deepEqual(canvasBox(path, 100, 50), [0, 4]);
+    for (const [cmd, hit] of [
+        [path, true],
+        [{ ...path, curves: undefined }, false],
+        [
+            {
+                ...path,
+                points: [
+                    [-2, 20],
+                    [-2, 30],
+                ],
+                curves: undefined,
+            },
+            true,
+        ],
+        [{ ...path, points: [[20, 20]], stroke: undefined }, false],
+        [{ ...path, points: [[0, 50]] }, true],
+        [{ ...path, points: [[102, 54]], curves: undefined }, false],
+    ]) {
+        assert.equal(onCanvas(cmd, 100, 50), hit);
+        assert.equal(canvasBox(cmd, 100, 50) !== null, hit);
+    }
+});
+
+test('direct shape generation preserves transforms, mirroring, layers and ellipse options', () => {
+    const ctx = stageContext(1, 245);
+    Object.assign(ctx, {
+        scale: 1.7,
+        vertical: 34,
+        ox: 51,
+        oy: -11,
+        rotation: 0.73,
+        localScale: 0.65,
+        mirror: { y: 200, k: 0.4 },
+    });
+    const layer = { key: 'test-layer' };
+    const fill = '#abcdef';
+    const opts = { blend: 'screen' };
+    ctx.beginLayer(layer);
+    ctx.rect(12, 4, 7, 3, fill);
+    ctx.rod(12, 4, 12, 8, { w: 2, c: fill });
+    ctx.ellipse(14, 7, 5, 8, { c: fill, opts });
+    ctx.polygon(
+        [
+            [12, 4],
+            [19, 4],
+            [19, 7],
+            [12, 7],
+        ],
+        fill,
+    );
+    ctx.polygon(
+        [
+            [11, 4],
+            [11, 8],
+            [13, 8],
+            [13, 4],
+        ],
+        fill,
+    );
+    ctx.polygon(
+        Array.from({ length: 16 }, (_, i) => [
+            14 + 5 * Math.cos((i / 16) * ctx.TAU),
+            7 + 8 * Math.sin((i / 16) * ctx.TAU),
+        ]),
+        fill,
+        opts,
+    );
+    ctx.endLayer();
+    assert.deepEqual(ctx.commands.slice(0, 3), ctx.commands.slice(3));
 });

@@ -1,3 +1,5 @@
+import { pathBounds } from '../path-bounds';
+
 import type {
     Blend,
     DrawCommand,
@@ -19,6 +21,25 @@ export type GroupItem = { group: GroupSpec; key: string; items: Item[] };
 export type Item =
     { cmd: PathCommand } | { text: TextSpec } | LayerItem | GroupItem;
 
+// Top-level shapes need only a visibility test, not a layer extent.
+export function onCanvas(
+    cmd: PathCommand,
+    width: number,
+    height: number,
+): boolean {
+    const first = cmd.points.at(0);
+    if (
+        first &&
+        first[0] >= 0 &&
+        first[0] <= width &&
+        first[1] >= 0 &&
+        first[1] <= height
+    ) {
+        return cmd.fill !== null || !!cmd.stroke;
+    }
+    return canvasBox(cmd, width, height) !== null;
+}
+
 // Cull off-canvas children: ThorVG SW includes their empty origin boxes in
 // layer buffer bounds.
 export function canvasBox(
@@ -30,32 +51,12 @@ export function canvasBox(
     if (cmd.fill === null && !cmd.stroke) {
         return null;
     }
-    let xMin = Infinity;
-    let yMin = Infinity;
-    let xMax = -Infinity;
-    let yMax = -Infinity;
-    const take = (x: number, y: number) => {
-        if (x < xMin) {
-            xMin = x;
-        }
-        if (x > xMax) {
-            xMax = x;
-        }
-        if (y < yMin) {
-            yMin = y;
-        }
-        if (y > yMax) {
-            yMax = y;
-        }
-    };
-    for (const [x, y] of cmd.points) {
-        take(x, y);
-    }
-    for (const c of cmd.curves ?? []) {
-        take(c[0], c[1]);
-        take(c[2], c[3]);
-        take(c[4], c[5]);
-    }
+    const {
+        left: xMin,
+        top: yMin,
+        right: xMax,
+        bottom: yMax,
+    } = pathBounds(cmd);
     const pad = (cmd.stroke?.width ?? 0) / 2 + 1;
     if (
         xMax + pad <= 0 ||
