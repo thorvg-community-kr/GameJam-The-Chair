@@ -630,6 +630,41 @@ test('incremental paint detects nested edits and restores paths after a backward
     assert.equal(log.filter((x) => x === 'shape-reset').length, 1);
 });
 
+test('incremental paths detect curve edits, closure and switching back to a solid fill', () => {
+    const { TVG, canvas, log } = fakeThorvg();
+    const ctx = createRenderCtx({});
+    const pool = createPaintPool();
+    ctx.commands = [square(10)];
+    const path = ctx.commands[0];
+    const widths = [];
+    TVG.Shape.prototype.stroke = function ({ width }) {
+        widths.push(width);
+        return this;
+    };
+    const draw = () => {
+        log.length = 0;
+        paint(ctx, TVG, canvas, pool, { incremental: true });
+        return log.filter((item) => item === 'shape-reset').length;
+    };
+    assert.equal(draw(), 1);
+    path.curves = [[2, 3, 4, 5, 6, 7]];
+    assert.equal(draw(), 1);
+    assert.equal(draw(), 0);
+    path.curves[0][4]++;
+    assert.equal(draw(), 1);
+    path.open = true;
+    assert.equal(draw(), 1);
+    delete path.curves;
+    assert.equal(draw(), 1);
+    path.stroke = { width: 3, color: '#ffffff' };
+    assert.equal(draw(), 0);
+    path.stroke.width = 5;
+    assert.equal(draw(), 0);
+    delete path.stroke;
+    assert.equal(draw(), 0);
+    assert.deepEqual(widths, [3, 5, 0]);
+});
+
 test('incremental masks update only when changed and disappearing masks replace their Scene', () => {
     const { TVG, canvas, log } = fakeThorvg();
     const ctx = createRenderCtx({});

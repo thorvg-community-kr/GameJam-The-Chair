@@ -170,12 +170,7 @@ function applyShape(
     cmd: PathCommand,
 ) {
     const geometryChanged = pool.changes?.pathChanged(s, cmd) ?? true;
-    const paintChanged = needsUpdate(pool.changes, s, 'paint', [
-        cmd.fill,
-        cmd.stroke,
-        cmd.trim,
-        cmd.blend,
-    ]);
+    const paintChanged = pool.changes?.paintChanged(s, cmd) ?? true;
     if (geometryChanged) {
         tracePath(tvg, s, cmd);
     }
