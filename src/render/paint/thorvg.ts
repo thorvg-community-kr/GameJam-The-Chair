@@ -1,6 +1,6 @@
 import { PaintChanges, needsUpdate } from './changes';
 import { effectScaleForArea } from '../perf';
-import { canvasBox } from './commands';
+import { canvasBox, onCanvas } from './commands';
 import { lottieSource } from '../lottie';
 
 import type { RenderStats } from '../perf';
@@ -130,8 +130,27 @@ function fillOf(
     fill.setStops(...g.stops);
     return fill;
 }
-function tracePath(s: Shape, cmd: PathCommand) {
+// Only the verb sequence is shared. Coordinates always come from this frame.
+const polygonCommands = new Map<number, Parameters<Shape['appendPath']>[0]>();
+function tracePath(tvg: ThorVGNamespace, s: Shape, cmd: PathCommand) {
     s.reset();
+    const count = cmd.points.length;
+    if (count >= 3 && !cmd.curves?.length) {
+        const key = cmd.open ? -count : count;
+        let commands = polygonCommands.get(key);
+        if (!commands) {
+            const { MoveTo, LineTo, Close } = tvg.PathCommand;
+            const verbs = Array.from({ length: count }, (_, i) =>
+                i === 0 ? MoveTo : LineTo,
+            );
+            commands = cmd.open ? verbs : [...verbs, Close];
+            if (count <= 256) {
+                polygonCommands.set(key, commands);
+            }
+        }
+        s.appendPath(commands, cmd.points);
+        return;
+    }
     s.moveTo(...cmd.points[0]);
     for (let j = 1; j < cmd.points.length; j++) {
         s.lineTo(...cmd.points[j]);
@@ -151,14 +170,9 @@ function applyShape(
     cmd: PathCommand,
 ) {
     const geometryChanged = pool.changes?.pathChanged(s, cmd) ?? true;
-    const paintChanged = needsUpdate(pool.changes, s, 'paint', [
-        cmd.fill,
-        cmd.stroke,
-        cmd.trim,
-        cmd.blend,
-    ]);
+    const paintChanged = pool.changes?.paintChanged(s, cmd) ?? true;
     if (geometryChanged) {
-        tracePath(s, cmd);
+        tracePath(tvg, s, cmd);
     }
     if (paintChanged) {
         const style = applyShapeStroke(cmd, s, ctx, tvg, pool.styled);
@@ -508,7 +522,7 @@ function applyClipAndMask(
             slot.clip = new tvg.Shape();
             scene.clip(slot.clip);
         }
-        tracePath(slot.clip, spec.clip);
+        tracePath(tvg, slot.clip, spec.clip);
         slot.clip.fill(255, 255, 255, 255);
     }
     if (spec.mask && needsUpdate(changes, scene, 'mask', spec.mask)) {
@@ -523,7 +537,7 @@ function applyClipAndMask(
             );
         }
         const fill = spec.mask.fill;
-        tracePath(slot.mask, spec.mask);
+        tracePath(tvg, slot.mask, spec.mask);
         if (fill === null) {
             slot.mask.fill(255, 255, 255, 255);
         } else if (typeof fill === 'string') {
@@ -1055,7 +1069,7 @@ function syncTopShape(
     bucket: TopBucket,
     cmd: PathCommand,
 ) {
-    if (!canvasBox(cmd, ctx.W, ctx.H)) {
+    if (!onCanvas(cmd, ctx.W, ctx.H)) {
         return;
     }
     let s = bucket.shapes.at(bucket.used);

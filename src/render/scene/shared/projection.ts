@@ -402,12 +402,10 @@ type BspGroup = { buckets: BspBucket[] };
 class SkyProjectionRuntime {
     private width!: number;
     private height!: number;
-    private orbit!: number;
-    private framing!: SkyFraming;
-    private angle!: number;
-    private distance!: number;
-    private target!: Point3;
-    private eye!: number;
+    private readonly centerX: number;
+    private readonly centerY: number;
+    private readonly rollCos: number;
+    private readonly rollSin: number;
     private camera!: Point3;
     private forward!: Point3;
     private right!: Point3;
@@ -421,21 +419,17 @@ class SkyProjectionRuntime {
     private sealing = false;
     private bias = 0;
     private depth = (p: Point3): number =>
-        dot(sub(p, this.camera), this.forward);
+        (p[0] - this.camera[0]) * this.forward[0] +
+        (p[1] - this.camera[1]) * this.forward[1] +
+        (p[2] - this.camera[2]) * this.forward[2];
     private project = (p: Point3): Vector => {
         const relative = sub(p, this.camera);
-        const distance = this.depth(p);
+        const distance = dot(relative, this.forward);
         const x = (dot(relative, this.right) * this.focal) / distance;
         const y = (-dot(relative, this.up) * this.focal) / distance;
-        const roll = this.framing.roll ?? 0;
         return [
-            this.width / 2 +
-                (this.framing.offsetX ?? 0) +
-                x * Math.cos(roll) -
-                y * Math.sin(roll),
-            this.height * (this.framing.centerY ?? 0.5) +
-                x * Math.sin(roll) +
-                y * Math.cos(roll),
+            this.centerX + x * this.rollCos - y * this.rollSin,
+            this.centerY + x * this.rollSin + y * this.rollCos,
         ];
     };
     /** Projected pixel radius of a bounding sphere, or 0 when it is fully off-screen. */
@@ -524,13 +518,20 @@ class SkyProjectionRuntime {
         color: string,
         options?: PolygonOptions,
     ): void => {
-        if (points.some((p) => this.depth(p) <= 30)) {
-            return;
+        let depth = 0;
+        const normal: Point3 = [0, 0, 0];
+        for (let i = 0; i < points.length; i++) {
+            const a = points[i];
+            const d = this.depth(a);
+            if (d <= 30) {
+                return;
+            }
+            depth += d;
+            const b = points[(i + 1) % points.length];
+            normal[0] += a[1] * b[2] - a[2] * b[1];
+            normal[1] += a[2] * b[0] - a[0] * b[2];
+            normal[2] += a[0] * b[1] - a[1] * b[0];
         }
-        const normal = points.reduce<Point3>(
-            (sum, p, i) => add(sum, cross(p, points[(i + 1) % points.length])),
-            [0, 0, 0],
-        );
         if (
             color.length === 7 &&
             dot(normal, sub(this.camera, points[0])) <= 0
@@ -549,10 +550,7 @@ class SkyProjectionRuntime {
             color: lit,
             seal: this.sealing,
             decals: options?.decals,
-            depth:
-                points.reduce((sum, p) => sum + this.depth(p), 0) /
-                    points.length -
-                this.bias,
+            depth: depth / points.length - this.bias,
         });
     };
     private profile = (
@@ -844,23 +842,22 @@ class SkyProjectionRuntime {
     ) {
         this.width = width;
         this.height = height;
-        this.orbit = orbit;
-        this.framing = framing;
-        this.angle = (this.orbit * Math.PI) / 2;
-        this.distance = this.framing.distance ?? 480;
-        this.target = [0, 15, 0];
-        this.eye = this.framing.eyeY ?? (this.framing.level ? 15 : 45);
+        this.centerX = width / 2 + (framing.offsetX ?? 0);
+        this.centerY = height * (framing.centerY ?? 0.5);
+        this.rollCos = Math.cos(framing.roll ?? 0);
+        this.rollSin = Math.sin(framing.roll ?? 0);
+        const angle = (orbit * Math.PI) / 2;
+        const distance = framing.distance ?? 480;
         this.camera = [
-            -Math.sin(this.angle) * this.distance,
-            this.eye,
-            Math.cos(this.angle) * this.distance,
+            -Math.sin(angle) * distance,
+            framing.eyeY ?? (framing.level ? 15 : 45),
+            Math.cos(angle) * distance,
         ];
-        this.forward = norm(sub(this.target, this.camera));
+        this.forward = norm(sub([0, 15, 0], this.camera));
         this.right = norm(cross(this.forward, [0, 1, 0]));
         this.up = norm(cross(this.right, this.forward));
         this.focal =
-            Math.min(this.height * 1.65, this.width * 0.94) *
-            (this.framing.zoom ?? 1);
+            Math.min(height * 1.65, width * 0.94) * (framing.zoom ?? 1);
     }
     api(): SkyProjection {
         return {

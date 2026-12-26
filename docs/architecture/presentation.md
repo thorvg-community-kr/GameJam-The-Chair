@@ -100,6 +100,20 @@ and removes the entire clock and mask once the iris covers the viewport.
 
 `paint/commands.ts`는 순서를 유지하며 인접한 호환 layer를 묶습니다. `paint/thorvg.ts`는 shape, text, scene 풀을 재사용합니다. 새 paint 속성을 추가하면 다음 프레임에 이전 값이 남지 않도록 reset 처리도 추가해야 합니다. 카메라와 바퀴 회전은 이전 draw 결과를 사용하며, 스테이지 변경이나 시간 역행에서 초기화됩니다.
 
+### Geometry and path updates
+
+The office skips props whose full width falls outside the camera, keeping
+three screen pixels of margin. Expand the bounds in `scene/office/world.ts`
+when adding details that extend past a prop. The window cache stores world
+coordinates by window index, seed and position. Camera transforms, dusk colors
+and flickering lights still follow the current frame, including replay seeks.
+
+The opening iris and the paint culler use `pathBounds` to include every
+Bézier control point before adding their own margins. ThorVG receives straight
+paths with at least three vertices in one `Shape.appendPath` call. Paths of the
+same length and closure can share the command sequence. Each call passes the
+current coordinates. Curves still use `cubicTo`.
+
 ### Incremental cutscene updates
 
 The title, opening and parked orbit ending opt into incremental ThorVG updates.
