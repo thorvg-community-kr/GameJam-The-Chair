@@ -39,6 +39,7 @@ function fakeThorvg() {
         'blend',
         'visible',
         'appendRect',
+        'appendPath',
         'opacity',
     ]) {
         Shape.prototype[name] = chain;
@@ -169,6 +170,7 @@ function fakeThorvgDetails(log, Shape, Scene, Text) {
         Canvas,
         LinearGradient: Gradient,
         RadialGradient: Gradient,
+        PathCommand: { Close: 0, MoveTo: 1, LineTo: 2, CubicTo: 3 },
         BlendMethod: { Normal: 0, Multiply: 1, Screen: 2, Add: 3, Overlay: 4 },
         StrokeCap: { Butt: 0, Round: 1 },
         StrokeJoin: { Round: 1 },
@@ -855,4 +857,36 @@ test('incremental ThorVG blur tracks direction independently of sigma', () => {
         [6, 2],
         [6, 0],
     ]);
+});
+
+test('ThorVG batches polygon vertices without sharing coordinates or closing open paths', () => {
+    const { TVG, canvas } = fakeThorvg();
+    const ctx = createRenderCtx({});
+    const pool = createPaintPool();
+    const paths = [];
+    const curves = [];
+    TVG.Shape.prototype.appendPath = function (commands, points) {
+        paths.push({ commands, points });
+        return this;
+    };
+    TVG.Shape.prototype.cubicTo = function (...args) {
+        curves.push(args);
+        return this;
+    };
+    const points = [2, 1, 4, 9, 6, 12];
+    ctx.commands = [
+        square(1),
+        { ...square(2), open: true },
+        square(3),
+        { ...square(4), curves: [points] },
+    ];
+    paint(ctx, TVG, canvas, pool);
+    assert.equal(paths.length, 3);
+    assert.deepEqual(paths[0].commands, [1, 2, 2, 2, 0]);
+    assert.deepEqual(paths[1].commands, [1, 2, 2, 2]);
+    assert.equal(paths[0].commands, paths[2].commands);
+    for (const [i, path] of paths.entries()) {
+        assert.equal(path.points, ctx.commands[i].points);
+    }
+    assert.deepEqual(curves, [points]);
 });
