@@ -11,6 +11,7 @@ import {
     rotate,
     screenRect,
 } from './shapes';
+import { pathBounds } from '../../path-bounds';
 import { roofShape } from '../office/skyline';
 import { officeShade, windowView } from '../office/window-view';
 
@@ -691,13 +692,7 @@ export function commandBounds(cmd: DrawCommand): Bounds | null {
     if (cmd.kind !== 'path') {
         return null;
     }
-    // Bezier control points bound the curve, so this box is conservative.
-    const xs = cmd.points.map((p) => p[0]);
-    const ys = cmd.points.map((p) => p[1]);
-    for (const c of cmd.curves ?? []) {
-        xs.push(c[0], c[2], c[4]);
-        ys.push(c[1], c[3], c[5]);
-    }
+    const bounds = pathBounds(cmd);
     // Blur spreads about three sigma past the shape.
     const layer = cmd.layer;
     const shadow = layer?.dropShadow;
@@ -708,10 +703,10 @@ export function commandBounds(cmd: DrawCommand): Bounds | null {
         (shadow ? shadow.distance + shadow.sigma * 3 : 0) +
         1;
     return {
-        left: Math.min(...xs) - pad,
-        top: Math.min(...ys) - pad,
-        right: Math.max(...xs) + pad,
-        bottom: Math.max(...ys) + pad,
+        left: bounds.left - pad,
+        top: bounds.top - pad,
+        right: bounds.right + pad,
+        bottom: bounds.bottom + pad,
     };
 }
 /**

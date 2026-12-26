@@ -5,25 +5,35 @@ export class PaintChanges {
     private paths = new WeakMap<object, number[]>();
 
     pathChanged(target: object, path: PathCommand): boolean {
-        const previous = this.paths.get(target);
-        const numbers = previous ?? [];
-        let different = !previous;
-        let index = 3;
-        const curves = path.curves ?? [];
-        const open = path.open ? 1 : 0;
-        if (
-            numbers[0] !== path.points.length ||
-            numbers[1] !== curves.length ||
-            numbers[2] !== open
-        ) {
-            different = true;
+        let numbers = this.paths.get(target);
+        if (!numbers) {
+            numbers = [];
+            this.paths.set(target, numbers);
         }
-        numbers[0] = path.points.length;
-        numbers[1] = curves.length;
+        const { points, curves } = path;
+        const curveCount = curves?.length ?? 0;
+        const open = path.open ? 1 : 0;
+        let different =
+            numbers[0] !== points.length ||
+            numbers[1] !== curveCount ||
+            numbers[2] !== open;
+        numbers[0] = points.length;
+        numbers[1] = curveCount;
         numbers[2] = open;
-        for (const vectors of [path.points, curves]) {
-            for (const vector of vectors) {
-                for (const value of vector) {
+        let index = 3;
+        for (const point of points) {
+            if (
+                numbers[index] !== point[0] ||
+                numbers[index + 1] !== point[1]
+            ) {
+                different = true;
+            }
+            numbers[index++] = point[0];
+            numbers[index++] = point[1];
+        }
+        if (curves) {
+            for (const curve of curves) {
+                for (const value of curve) {
                     if (numbers[index] !== value) {
                         different = true;
                     }
@@ -31,9 +41,19 @@ export class PaintChanges {
                 }
             }
         }
-        numbers.length = index;
-        this.paths.set(target, numbers);
+        if (numbers.length !== index) {
+            numbers.length = index;
+        }
         return different;
+    }
+
+    paintChanged(target: object, path: PathCommand): boolean {
+        const { fill, stroke, trim, blend } = path;
+        return this.changed(
+            target,
+            'paint',
+            stroke || trim || blend ? [fill, stroke, trim, blend] : fill,
+        );
     }
 
     changed(target: object, property: string, value: unknown): boolean {

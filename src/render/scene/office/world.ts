@@ -29,6 +29,12 @@ import type { RenderCtx } from '../../context';
 import type { Vector } from '../../types';
 const POT_SUNK_Y = 31;
 const EXIT = { left: LEVEL.goal - 45, right: LEVEL.goal + 81 };
+// Match the camera before building paths. Keep a few screen pixels for
+// antialiasing at fractional zoom and along the opening iris.
+function inView(ctx: RenderCtx, left: number, right: number) {
+    const pad = 3 / ctx.scale;
+    return right >= ctx.cam - pad && left <= ctx.cam + ctx.W / ctx.scale + pad;
+}
 function exitDoor(ctx: RenderCtx, goal: number, wallFoot: number) {
     const top = wallFoot - 205;
     ctx.rect(goal - 35, top, 106, 205, '#677d7e');
@@ -47,14 +53,26 @@ function cityRandom(seed: number, index: number) {
         return ((s ^ (s >>> 13)) >>> 0) / 4294967296;
     };
 }
+type CityPath = {
+    points: Vector[];
+    fill: 'buildingFar' | 'building' | 'lit' | 'flicker';
+};
+function cityRect(x: number, y: number, w: number, h: number): Vector[] {
+    return [
+        [x, y],
+        [x + w, y],
+        [x + w, y + h],
+        [x, y + h],
+    ];
+}
 type CityRow = {
     width: [number, number];
     gap: [number, number];
     height: [number, number];
-    body: string;
+    body: 'buildingFar' | 'building';
 };
 function cityRow(
-    ctx: RenderCtx,
+    paths: CityPath[],
     left: number,
     rand: () => number,
     row: CityRow,
@@ -72,7 +90,10 @@ function cityRow(
         const from = Math.max(at, left);
         const to = Math.min(at + width, left + PANE.width);
         if (to - from > 4) {
-            ctx.rect(from, top, to - from, PANE.bottom - top, row.body);
+            paths.push({
+                points: cityRect(from, top, to - from, PANE.bottom - top),
+                fill: row.body,
+            });
             const roof = roofFor(Math.floor(rand() * 1000));
             if (
                 from === at &&
@@ -80,7 +101,7 @@ function cityRow(
                 top - width * 0.6 > PANE.top + 4
             ) {
                 roofShape(
-                    (points, color) => ctx.polygon(points, color),
+                    (points) => paths.push({ points, fill: row.body }),
                     at,
                     top,
                     width,
@@ -96,27 +117,21 @@ function cityRow(
     }
     return towers;
 }
-function windowCity(
-    ctx: RenderCtx,
-    left: number,
-    index: number,
-    view: WindowView,
-) {
-    const rand = cityRandom(ctx.state.skylineSeed, index);
-    cityRow(ctx, left, rand, {
+function buildCity(seed: number, left: number, index: number) {
+    const paths: CityPath[] = [];
+    const rand = cityRandom(seed, index);
+    cityRow(paths, left, rand, {
         width: [34, 58],
         gap: [-8, 8],
         height: [0.48, 0.8],
-        body: view.buildingFar,
+        body: 'buildingFar',
     });
-    const near = cityRow(ctx, left, rand, {
+    const near = cityRow(paths, left, rand, {
         width: [32, 56],
         gap: [4, 22],
         height: [0.24, 0.52],
-        body: view.building,
+        body: 'building',
     });
-    const period = 3.4 + (((index % 3) + 3) % 3) * 0.7;
-    const phase = (ctx.t + ((index * 1.37) % period) + period) % period;
     near.forEach((tower, n) => {
         const size = Math.max(5, tower.width * 0.14);
         let k = 0;
@@ -134,16 +149,40 @@ function windowCity(
                     n === ((index % near.length) + near.length) % near.length &&
                     k === 1 &&
                     c === 0;
-                ctx.rect(
-                    wx,
-                    y,
-                    size,
-                    size * 1.2,
-                    flickers && phase < 0.38 ? view.unlit : view.lit,
-                );
+                paths.push({
+                    points: cityRect(wx, y, size, size * 1.2),
+                    fill: flickers ? 'flicker' : 'lit',
+                });
             }
         }
     });
+    return { seed, left, paths };
+}
+
+// Cache only world coordinates. Camera transforms, dusk and the blinking
+// light still use the current frame, including after a replay seek.
+const cities = new Map<number, ReturnType<typeof buildCity>>();
+function windowCity(
+    ctx: RenderCtx,
+    left: number,
+    index: number,
+    view: WindowView,
+) {
+    const seed = ctx.state.skylineSeed;
+    let city = cities.get(index);
+    if (!city || city.seed !== seed || city.left !== left) {
+        city = buildCity(seed, left, index);
+        if (cities.size >= 32) {
+            cities.clear();
+        }
+        cities.set(index, city);
+    }
+    const period = 3.4 + (((index % 3) + 3) % 3) * 0.7;
+    const phase = (ctx.t + ((index * 1.37) % period) + period) % period;
+    const flicker = phase < 0.38 ? view.unlit : view.lit;
+    for (const { points, fill } of city.paths) {
+        ctx.polygon(points, fill === 'flicker' ? flicker : view[fill]);
+    }
 }
 function drawOfficeBackground(ctx: RenderCtx) {
     const F = ctx.F;
@@ -159,7 +198,9 @@ function drawOfficeBackground(ctx: RenderCtx) {
     ctx.rect(cam, 287, VW, rearFloor - 287, '#a0a7b1');
     ctx.rect(cam, rearFloor - 5, VW, 6, '#848e9d');
     ctx.rect(cam, rearFloor + 1, VW, F - rearFloor - 1, '#aeb3bb');
-    exitDoor(ctx, GOAL, rearFloor);
+    if (inView(ctx, GOAL - 45, GOAL + 81)) {
+        exitDoor(ctx, GOAL, rearFloor);
+    }
     for (const ob of solids) {
         ctx.polygon(
             ob.p.map((v) => [v.x, v.y]),
@@ -191,13 +232,16 @@ function drawOfficeBackground(ctx: RenderCtx) {
         if (x < left - 200 || x > right) {
             continue;
         }
-        desk(ctx, x);
+        if (inView(ctx, x, x + 140)) {
+            desk(ctx, x);
+        }
         const plantX = x + (x === 110 ? 295 : 205);
         const potX =
             Math.abs(plantX - cleaning.x - 55) < 70 ? plantX + 90 : plantX;
         const clear = (left: number, right: number) =>
             potX + 25 <= left || potX - 25 >= right;
         if (
+            inView(ctx, potX - 45, potX + 45) &&
             clear(EXIT.left, EXIT.right) &&
             clear(LEVEL.copier.x - 70, LEVEL.copier.x + 70)
         ) {
@@ -232,6 +276,9 @@ function drawOfficeBackgroundDetails(
         i++
     ) {
         const x = i * 235;
+        if (!inView(ctx, x + 17, x + 214)) {
+            continue;
+        }
         if (x + 214 <= EXIT.left || x + 17 >= EXIT.right) {
             ctx.rect(x + 17, 80, 197, 193, view.frame);
             if (view.skyTop === view.skyBottom) {
@@ -283,14 +330,17 @@ function drawOfficePeople(ctx: RenderCtx) {
     cleaningDraw(ctx, cleaner);
 }
 function drawOfficeCopier(ctx: RenderCtx) {
-    officeCopierBody(ctx, ctx.copier.x, ctx.F, ctx.copier.burst > 0, ctx.t);
+    const { x, burst } = ctx.copier;
+    if (inView(ctx, x - 71, x + 65)) {
+        officeCopierBody(ctx, x, ctx.F, burst > 0, ctx.t);
+    }
     urgentCopierDraw(ctx);
 }
 function drawOfficePapers(ctx: RenderCtx) {
     const C = ctx.C;
     const papers = ctx.papers;
     for (const z of papers) {
-        if (z.volley >= URGENT_VOLLEY_ID) {
+        if (z.volley >= URGENT_VOLLEY_ID || !inView(ctx, z.x - 12, z.x + 12)) {
             continue;
         }
         ctx.withTransform({ ox: z.x, oy: z.y, rotation: z.a }, () =>
@@ -386,7 +436,9 @@ function drawOfficeForeground(ctx: RenderCtx) {
     const state = ctx.state;
     const p = ctx.player;
     practiceFloor(ctx);
-    checkpointFlag(ctx, 1400, F, state.officeCheckpoint);
+    if (inView(ctx, 1373, 1432)) {
+        checkpointFlag(ctx, 1400, F, state.officeCheckpoint);
+    }
     for (let x = 1490; x < 1545; x += 18) {
         ctx.polygon(
             [
@@ -398,7 +450,10 @@ function drawOfficeForeground(ctx: RenderCtx) {
             '#e1c38b',
         );
     }
-    binBack(ctx);
+    const showBin = inView(ctx, ctx.bin.x - 110, ctx.bin.x + 110);
+    if (showBin) {
+        binBack(ctx);
+    }
     ctx.ellipse(p.x, F + 8, 45, 5, {
         c: '#91959c',
     });
@@ -434,7 +489,9 @@ function drawOfficeForeground(ctx: RenderCtx) {
     } else {
         player(ctx);
     }
-    binFront(ctx);
+    if (showBin) {
+        binFront(ctx);
+    }
     officeControlHints(ctx);
     debugCollisions(ctx);
     for (const z of ctx.specks) {

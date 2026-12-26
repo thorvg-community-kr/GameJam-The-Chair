@@ -332,6 +332,10 @@ function drawingMethods(
 ) {
     return new DrawingMethods(getCtx, retained).api();
 }
+const ELLIPSE_POINTS = Array.from({ length: 16 }, (_, i): Vector => {
+    const angle = (i / 16) * (Math.PI * 2);
+    return [Math.cos(angle), Math.sin(angle)];
+});
 class DrawingMethods {
     private getCtx!: () => RenderCtx;
     private retained!: Map<string, DrawCommand[]>;
@@ -344,19 +348,19 @@ class DrawingMethods {
         return Math.max(a, Math.min(b, v));
     };
     private screenPoint: RenderCtx['screenPoint'] = (x, y) => {
-        const c = Math.cos(this.getCtx().rotation);
-        const s = Math.sin(this.getCtx().rotation);
-        x *= this.getCtx().localScale;
-        y *= this.getCtx().localScale;
-        let wy = x * s + y * c + this.getCtx().oy;
-        const mirror = this.getCtx().mirror;
+        const ctx = this.getCtx();
+        const c = Math.cos(ctx.rotation);
+        const s = Math.sin(ctx.rotation);
+        x *= ctx.localScale;
+        y *= ctx.localScale;
+        let wy = x * s + y * c + ctx.oy;
+        const mirror = ctx.mirror;
         if (mirror) {
             wy = mirror.y + (mirror.y - wy) * mirror.k;
         }
         return [
-            (x * c - y * s + this.getCtx().ox - this.getCtx().cam) *
-                this.getCtx().scale,
-            (wy + this.getCtx().vertical) * this.getCtx().scale,
+            (x * c - y * s + ctx.ox - ctx.cam) * ctx.scale,
+            (wy + ctx.vertical) * ctx.scale,
         ];
     };
     private push: (cmd: DrawCommand) => void = (cmd: DrawCommand) => {
@@ -653,37 +657,28 @@ class DrawingMethods {
         );
     };
     private rect: RenderCtx['rect'] = (x, y, w, h, c) => {
-        this.getCtx().polygon(
-            [
-                [x, y],
-                [x + w, y],
-                [x + w, y + h],
-                [x, y + h],
+        const point = this.screenPoint;
+        this.push({
+            kind: 'path',
+            points: [
+                point(x, y),
+                point(x + w, y),
+                point(x + w, y + h),
+                point(x, y + h),
             ],
-            c,
-        );
+            fill: c,
+        });
     };
-    private ellipse: RenderCtx['ellipse'] = (
-        x,
-        y,
-        rx,
-        ry,
-        {
-            c,
-            opts,
-        }: {
-            c: string | Gradient;
-            opts: PathOptions | undefined;
-        },
-    ) => {
-        this.getCtx().polygon(
-            Array.from({ length: 16 }, (_, i) => [
-                x + rx * Math.cos((i / 16) * this.TAU),
-                y + ry * Math.sin((i / 16) * this.TAU),
-            ]),
-            c,
-            opts,
-        );
+    private ellipse: RenderCtx['ellipse'] = (x, y, rx, ry, { c, opts }) => {
+        const point = this.screenPoint;
+        this.push({
+            kind: 'path',
+            points: ELLIPSE_POINTS.map(([u, v]) =>
+                point(x + rx * u, y + ry * v),
+            ),
+            fill: c,
+            ...opts,
+        });
     };
     private rod: RenderCtx['rod'] = (
         x,
@@ -703,15 +698,17 @@ class DrawingMethods {
         const l = Math.hypot(dx, dy) || 1;
         const nx = ((-dy / l) * w) / 2;
         const ny = ((dx / l) * w) / 2;
-        this.getCtx().polygon(
-            [
-                [x + nx, y + ny],
-                [xx + nx, yy + ny],
-                [xx - nx, yy - ny],
-                [x - nx, y - ny],
+        const point = this.screenPoint;
+        this.push({
+            kind: 'path',
+            points: [
+                point(x + nx, y + ny),
+                point(xx + nx, yy + ny),
+                point(xx - nx, yy - ny),
+                point(x - nx, y - ny),
             ],
-            c,
-        );
+            fill: c,
+        });
     };
     private measureText: RenderCtx['measureText'] = (
         content,
