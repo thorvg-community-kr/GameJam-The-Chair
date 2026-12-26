@@ -7,7 +7,10 @@ const { bindControls } = await load('src/ui/controls.ts');
 
 test('movement lasts until the last matching key is released or focus is lost', (t) => {
     const target = new EventTarget();
-    globalThis.window = target;
+    Object.defineProperty(globalThis, 'window', {
+        value: target,
+        configurable: true,
+    });
     t.after(() => delete globalThis.window);
     const active = new Set();
     const game = {
