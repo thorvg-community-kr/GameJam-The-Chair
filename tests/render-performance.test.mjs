@@ -7,6 +7,7 @@ const {
     createRenderCtx,
     drawSky,
     drawTitle,
+    drawWorld,
     drawRooftop,
     puffCloud,
     CLOUD_TONES,
@@ -14,6 +15,7 @@ const {
 } = await loadSource(`
     export { createGame } from './src/game/game';
     export { createRenderCtx } from './tests/support/render-context';
+    export { drawWorld } from './src/render/scene/office/world';
     export { drawTitle } from './src/render/scene/shared/title';
     export { drawSky } from './src/render/scene/sky';
     export { drawRooftop } from './src/render/scene/rooftop';
@@ -161,4 +163,54 @@ test('title glows stop at their radii while the vignette covers the corners', ()
     assert.ok(vignette);
     assert.equal(vignette.layer, undefined);
     assert.ok(vignette.points.some(([x]) => x <= 0));
+});
+
+test('office props are built at the viewport edge and skipped once fully outside', () => {
+    const ctx = stageContext(1);
+    const visible = (cam, color) => {
+        ctx.cam = cam;
+        drawWorld(ctx);
+        return ctx.commands.some((cmd) => cmd.fill === color);
+    };
+    assert.equal(visible(0, '#b5c4bf'), false);
+    assert.equal(visible(ctx.GOAL - ctx.VW - 26, '#b5c4bf'), true);
+    assert.equal(visible(ctx.copier.x - ctx.VW - 55, '#c6c9bf'), true);
+    assert.equal(visible(ctx.copier.x + 90, '#c6c9bf'), false);
+    assert.equal(visible(ctx.bin.x + 65, '#08090a'), true);
+    assert.equal(visible(ctx.bin.x + 120, '#08090a'), false);
+});
+
+test('cached skyline follows the seed, camera, lighting and time on replay seeks', () => {
+    const ctx = stageContext(1);
+    const city = (seed, cam, dusk, time) => {
+        ctx.state = { ...ctx.state, skylineSeed: seed };
+        ctx.cam = cam;
+        ctx.t = time;
+        ctx.windowDusk = dusk;
+        drawWorld(ctx);
+        return ctx.commands.filter(
+            (c) =>
+                typeof c.fill === 'string' &&
+                [
+                    '#425069',
+                    '#323d57',
+                    '#9a6853',
+                    '#bd8460',
+                    '#e2cea1',
+                    '#334056',
+                ].includes(c.fill),
+        );
+    };
+    const night = city(1, 0, 1, 0);
+    const geometry = (cmds) => cmds.map((c) => c.points);
+    assert.ok(night.length > 0);
+    const later = city(1, 0, 1, 1);
+    assert.deepEqual(geometry(later), geometry(night));
+    assert.notDeepEqual(later, night);
+    const day = city(1, 0, 0, 0);
+    assert.deepEqual(geometry(day), geometry(night));
+    assert.notDeepEqual(day, night);
+    assert.equal(city(1, 5, 1, 0)[0].points[0][0], night[0].points[0][0] - 5);
+    assert.notDeepEqual(geometry(city(93, 0, 1, 0)), geometry(night));
+    assert.deepEqual(city(1, 0, 1, 0), night);
 });
