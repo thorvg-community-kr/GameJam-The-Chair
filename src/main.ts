@@ -275,6 +275,9 @@ function watchReplay(file: ReplayFile) {
 let pausedBySettings = false;
 settings = createSettings(root, {
     audio,
+    onResolution(next) {
+        renderer?.setResolution(next);
+    },
     onAudio(next) {
         music.setVolume(bgmGain(next));
         sfx.setVolume(sfxGain(next));

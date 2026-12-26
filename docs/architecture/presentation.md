@@ -24,6 +24,13 @@ Camera positions, text layout and input remain in CSS pixels. The root ThorVG
 disabled because the root already applies it. The F3 panel reports the actual
 raster size and its ratio to the CSS width.
 
+The resolution selector in Settings changes the next frame and persists in
+`the-chair-resolution`. The game, motion preview and replay tool read it on
+startup. Original follows the uncapped WebCanvas scale, including its pixel
+rounding. The 960, 1280, 1920 and 2560 px choices cap the width without
+upscaling smaller displays. Only Auto (the default) adapts to the scene or
+paint time:
+
 - WebGL uses the WebCanvas DPR curve up to 1800 physical pixels wide. The title
   and opening share a 1440 pixel cap through all six iris transitions.
 - Software rendering starts with an 800 pixel cap. Four consecutive paints over

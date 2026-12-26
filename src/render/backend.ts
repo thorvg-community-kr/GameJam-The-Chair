@@ -1,3 +1,5 @@
+import type { Resolution } from '../resolution';
+
 export type ThorvgRenderer = 'gl' | 'sw';
 
 const SOFTWARE_GL =
@@ -20,18 +22,36 @@ export function chooseRenderer(
     return hasWebGL2 ? 'gl' : 'sw';
 }
 
+export function resolutionLimit(mode: Resolution, automatic: number): number {
+    if (mode === 'auto') {
+        return automatic;
+    }
+    return mode === 'native' ? Infinity : Number(mode);
+}
+
 // WebCanvas normally scales the whole surface, including intermediate effect
 // buffers, by 1 + 0.75 * (DPR - 1). Limit the work in physical pixels.
+export function webCanvasScale(dpr: number): number {
+    return 1 + 0.75 * (dpr - 1);
+}
+
 export function rasterSize(
     width: number,
     height: number,
     dpr: number,
     maxWidth: number,
 ): { width: number; height: number } {
-    const scale = Math.min(1 + 0.75 * (dpr - 1), maxWidth / width);
+    const scale = webCanvasScale(dpr);
+    if (width * scale <= maxWidth) {
+        // HTMLCanvasElement truncates WebCanvas's fractional dimensions.
+        return {
+            width: Math.max(1, Math.floor(width * scale)),
+            height: Math.max(1, Math.floor(height * scale)),
+        };
+    }
     return {
-        width: Math.max(1, Math.round(width * scale)),
-        height: Math.max(1, Math.round(height * scale)),
+        width: maxWidth,
+        height: Math.max(1, Math.round((height * maxWidth) / width)),
     };
 }
 

@@ -7,10 +7,15 @@ const {
     chooseRenderer,
     isSoftwareGl,
     rasterSize,
+    resolutionLimit,
+    parseResolution,
+    loadResolution,
+    saveResolution,
     SoftwareRasterBudget,
     createGpuTimer,
 } = await loadSource(`
-    export { chooseRenderer, isSoftwareGl, rasterSize, SoftwareRasterBudget } from './src/render/backend';
+    export { chooseRenderer, isSoftwareGl, rasterSize, resolutionLimit, SoftwareRasterBudget } from './src/render/backend';
+    export { parseResolution, loadResolution, saveResolution } from './src/resolution';
     export { createGpuTimer } from './src/render/gpu-timer';
 `);
 
@@ -164,6 +169,64 @@ test('raster budget preserves the viewport aspect and keeps smaller WebCanvas sc
         height: 408,
     });
     assert.deepEqual(rasterSize(1, 1, 1, 640), { width: 1, height: 1 });
+});
+
+test('original and manual sizes ignore automatic limits and never upscale the display', () => {
+    for (const automatic of [640, 800, 1000, 1440, 1800]) {
+        assert.equal(resolutionLimit('auto', automatic), automatic);
+        const native = resolutionLimit('native', automatic);
+        assert.deepEqual(rasterSize(1440, 734, 2, native), {
+            width: 2520,
+            height: 1284,
+        });
+        for (const width of [960, 1280, 1920, 2560]) {
+            const mode = parseResolution(String(width));
+            const limit = resolutionLimit(mode, automatic);
+            assert.equal(limit, width);
+            assert.equal(
+                rasterSize(1440, 734, 2, limit).width,
+                Math.min(2520, width),
+            );
+            assert.equal(rasterSize(390, 199, 2, limit).width, 682);
+        }
+    }
+});
+
+test('resolution settings restore only supported choices and tolerate unavailable storage', (t) => {
+    const saved = new Map();
+    const descriptor = Object.getOwnPropertyDescriptor(
+        globalThis,
+        'localStorage',
+    );
+    t.after(() => {
+        if (descriptor) {
+            Object.defineProperty(globalThis, 'localStorage', descriptor);
+        } else {
+            delete globalThis.localStorage;
+        }
+    });
+    Object.defineProperty(globalThis, 'localStorage', {
+        configurable: true,
+        value: {
+            getItem: (key) => saved.get(key) ?? null,
+            setItem: (key, value) => saved.set(key, value),
+        },
+    });
+    assert.equal(loadResolution(), 'auto');
+    for (const mode of ['native', '1920', 'auto']) {
+        saveResolution(mode);
+        assert.equal(loadResolution(), mode);
+    }
+    for (const raw of [null, '', '0', 'Infinity', '-1', '8000', 'bad']) {
+        assert.equal(parseResolution(raw), 'auto');
+    }
+    Object.defineProperty(globalThis, 'localStorage', {
+        get() {
+            throw new Error('Storage blocked');
+        },
+    });
+    assert.equal(loadResolution(), 'auto');
+    assert.doesNotThrow(() => saveResolution('native'));
 });
 
 test('software rendering resists isolated stalls and recovers only with sustained headroom', () => {

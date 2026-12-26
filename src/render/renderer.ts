@@ -1,10 +1,16 @@
-import { rasterSize, SoftwareRasterBudget } from './backend';
+import {
+    rasterSize,
+    resolutionLimit,
+    SoftwareRasterBudget,
+    webCanvasScale,
+} from './backend';
 import { gameplayCamera } from './camera';
 import { createRenderCtx, createRenderResources } from './context';
 import { deathShotBurst, deathShotCloseness, DEATH_SHOT } from './death-shot';
 import { createGpuTimer } from './gpu-timer';
 import { createPaintPool, paint, thorvgTextWidth } from './paint';
 import { resetRenderStats } from './perf';
+import { loadResolution } from '../resolution';
 import { drawBuilding } from './scene/building';
 import { STAGE_PRESENTATION } from '../presentation/stages';
 import { orientationLighting } from './scene/building/orientation';
@@ -30,6 +36,7 @@ import type { OpeningFrame } from './scene/opening';
 import type { DrawCommand, SceneTalk } from './types';
 import type { GameSnapshot } from '../game/game';
 import type { Locale } from '../i18n';
+import type { Resolution } from '../resolution';
 import type { Canvas, ThorVGNamespace } from '@thorvg/webcanvas';
 export const VIEW_WIDTH = 1000;
 export const VIEW_HEIGHT = 510;
@@ -74,6 +81,7 @@ export type Renderer = {
         vertical: number;
         width: number;
     };
+    setResolution(mode: Resolution): void;
     resetView(): void;
     ready: Promise<void>;
     info: () => {
@@ -132,7 +140,8 @@ class RendererRuntime {
     private closeUpAge!: number;
     private pool!: PaintPool;
     private software: SoftwareRasterBudget | null = null;
-    private rasterLimit = GL_INTRO_WIDTH;
+    private resolution = loadResolution();
+    private rasterLimit = resolutionLimit(this.resolution, GL_INTRO_WIDTH);
     private pixelRatio = devicePixelRatio || 1;
     private TVG!: ThorVGNamespace | null;
     private tvg!: Canvas | null;
@@ -197,7 +206,14 @@ class RendererRuntime {
             Math.max(0, this.viewport.H / this.viewport.scale - VIEW_HEIGHT) *
             0.7;
         this.pixelRatio = devicePixelRatio || 1;
-        this.viewport.dpr = Math.min(this.pixelRatio, 2);
+        const limit = this.tvg
+            ? Infinity
+            : resolutionLimit(this.resolution, Infinity);
+        this.viewport.dpr = Math.min(
+            this.pixelRatio,
+            2,
+            limit / this.viewport.W,
+        );
         this.base.width = Math.round(this.viewport.W * this.viewport.dpr);
         this.base.height = Math.round(this.viewport.H * this.viewport.dpr);
         this.resizeRaster();
@@ -225,12 +241,14 @@ class RendererRuntime {
         // and camera coordinates in CSS pixels and scale only the root Scene.
         this.cn.style.width = '100%';
         this.cn.style.height = '100%';
+        const scale = webCanvasScale(this.pixelRatio);
+        const uncapped = W * scale <= this.rasterLimit;
         this.pool.root?.transform({
-            e11: raster.width / W,
+            e11: uncapped ? scale : raster.width / W,
             e12: 0,
             e13: 0,
             e21: 0,
-            e22: raster.height / H,
+            e22: uncapped ? scale : raster.height / H,
             e23: 0,
             e31: 0,
             e32: 0,
@@ -250,6 +268,11 @@ class RendererRuntime {
             titleTime?: number;
         } = {},
     ) => {
+        const title =
+            !opening &&
+            (titleTime !== undefined ||
+                (next.mode === 'intro' && next.stage === 1));
+        this.prepareRaster(title, opening);
         const ctx = createRenderCtx(this.resources, next, effects);
         this.lastFrame = ctx;
         Object.assign(ctx, this.viewport, this.cameraState);
@@ -282,10 +305,6 @@ class RendererRuntime {
         this.lastStage = next.stage;
         this.lastTime = t;
         const buildStart = this.stats ? performance.now() : 0;
-        const title =
-            !opening &&
-            (titleTime !== undefined ||
-                (next.mode === 'intro' && next.stage === 1));
         if (opening) {
             drawOpening(ctx, opening);
         } else if (title) {
@@ -379,7 +398,10 @@ class RendererRuntime {
             }
             if (thorvgRenderer() === 'sw') {
                 this.software = new SoftwareRasterBudget();
-                this.rasterLimit = this.software.width;
+                this.rasterLimit = resolutionLimit(
+                    this.resolution,
+                    this.software.width,
+                );
             }
             const raster = this.raster();
             this.tvg = new this.TVG.Canvas(this.cn, {
@@ -433,7 +455,6 @@ class RendererRuntime {
             this.stats.buildMs = performance.now() - buildStart;
         }
         const intro = title || !!opening;
-        this.prepareRaster(intro);
         this.paintFrame(ctx, intro || ctx.state.orbit?.phase === 'parked');
         return {
             cam: ctx.cam,
@@ -442,22 +463,30 @@ class RendererRuntime {
             width: ctx.W,
         };
     }
-    private prepareRaster(intro: boolean) {
+    private prepareRaster(title: boolean, opening?: OpeningFrame) {
+        const intro = title || !!opening;
         // Keep one size through all six iris transitions to avoid reallocating
         // the surface as each mask opens and closes.
-        const limit =
-            this.software?.width ?? (intro ? GL_INTRO_WIDTH : GL_WIDTH);
+        const limit = resolutionLimit(
+            this.resolution,
+            this.software?.width ?? (intro ? GL_INTRO_WIDTH : GL_WIDTH),
+        );
         if (
             limit !== this.rasterLimit ||
             this.pixelRatio !== (devicePixelRatio || 1)
         ) {
             this.rasterLimit = limit;
+            if (!this.tvg) {
+                this.size();
+                return;
+            }
             this.pixelRatio = devicePixelRatio || 1;
             this.resizeRaster();
         }
     }
     private paintFrame(ctx: RenderCtx, incremental: boolean) {
-        const paintStart = this.software ? performance.now() : 0;
+        const adaptive = this.resolution === 'auto' ? this.software : null;
+        const paintStart = adaptive ? performance.now() : 0;
         const timing = this.stats ? this.gpuTiming() : null;
         const timed = timing?.begin() ?? false;
         try {
@@ -471,7 +500,7 @@ class RendererRuntime {
                 timing!.end();
             }
         }
-        this.software?.record(performance.now() - paintStart);
+        adaptive?.record(performance.now() - paintStart);
         if (this.stats && timing) {
             this.stats.gpuMs = timing.collect();
         }
@@ -479,6 +508,9 @@ class RendererRuntime {
     api() {
         return {
             draw: this.draw,
+            setResolution: (mode: Resolution) => {
+                this.resolution = mode;
+            },
             resetView: this.apiResetView,
             ready: this.ready,
             info: this.apiInfo,
@@ -529,7 +561,7 @@ class RendererRuntime {
             renderError: this.renderError,
             width: this.viewport.W,
             height: this.viewport.H,
-            dpr: this.viewport.dpr,
+            dpr: Math.min(this.pixelRatio, 2),
             raster: this.tvg
                 ? {
                       width: this.cn.width,

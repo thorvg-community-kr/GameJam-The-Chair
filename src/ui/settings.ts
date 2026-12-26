@@ -1,6 +1,8 @@
 import { AUDIO_CHANNELS, saveAudioSettings } from './audio-settings';
+import { loadResolution, parseResolution, saveResolution } from '../resolution';
 
 import type { AudioChannel, AudioSettings } from './audio-settings';
+import type { Resolution } from '../resolution';
 
 export type SettingsPanel = {
     readonly open: boolean;
@@ -9,6 +11,7 @@ export type SettingsPanel = {
 };
 
 type SettingsOptions = {
+    onResolution(resolution: Resolution): void;
     audio: AudioSettings;
     onAudio(settings: AudioSettings, changed: AudioChannel): void;
     onOpen(): void;
@@ -65,7 +68,7 @@ function bindSliders(
 function trapFocus(panel: HTMLElement, event: KeyboardEvent) {
     const targets = [
         ...panel.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), input:not([disabled])',
+            'button:not([disabled]), input:not([disabled]), select:not([disabled])',
         ),
     ].filter((el) => el.getClientRects().length > 0);
     const first = targets.at(0);
@@ -122,6 +125,20 @@ export function createSettings(
         (next, changed) => options.onAudio(next, changed),
         controller.signal,
     );
+    const resolution =
+        root.querySelector<HTMLSelectElement>('[data-resolution]');
+    if (resolution) {
+        resolution.value = loadResolution();
+        resolution.addEventListener(
+            'change',
+            () => {
+                const next = parseResolution(resolution.value);
+                options.onResolution(next);
+                saveResolution(next);
+            },
+            listen,
+        );
+    }
     button?.addEventListener(
         'click',
         () => (isOpen ? close() : open()),
