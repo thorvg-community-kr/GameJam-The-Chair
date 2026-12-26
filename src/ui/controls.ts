@@ -29,17 +29,17 @@ export const CONTROLS: Readonly<Record<Action, Control>> = {
         label: '↓ / S',
         when: (s) => STAGE_PRESENTATION[s.stage].controls.flight,
     },
-    left: { keys: ['ArrowLeft'], label: '←' },
-    right: { keys: ['ArrowRight'], label: '→' },
-    jump: { keys: ['ArrowUp'], label: '↑' },
+    left: { keys: ['ArrowLeft', 'a'], label: '← / A' },
+    right: { keys: ['ArrowRight', 'd'], label: '→ / D' },
+    jump: { keys: ['ArrowUp', 'w'], label: '↑ / W' },
     spray: {
         keys: [' '],
         label: 'Space',
         when: (s) => STAGE_PRESENTATION[s.stage].controls.spray,
     },
     meeting: {
-        keys: ['ArrowDown'],
-        label: '↓',
+        keys: ['ArrowDown', 's'],
+        label: '↓ / S',
         when: (s) => STAGE_PRESENTATION[s.stage].controls.meeting,
     },
     pause: { keys: ['p', 'Escape'], label: 'P / Esc' },
@@ -68,6 +68,14 @@ export function actionForKey(key: string, state: GameStatus): Action | null {
     }
     return null;
 }
+function hasShortcutModifier(event: KeyboardEvent): boolean {
+    return event.metaKey || event.ctrlKey || event.altKey;
+}
+function controlKey(event: KeyboardEvent): string {
+    return /^Key[WASD]$/.test(event.code)
+        ? event.code.slice(3).toLowerCase()
+        : normalize(event.key);
+}
 type ControlHooks = {
     accepting: (e: KeyboardEvent) => boolean;
     togglePause: () => void;
@@ -82,6 +90,7 @@ export function bindControls(
     return new ControlBinding(root, game, hooks, signal).api();
 }
 class ControlBinding {
+    private heldKeys = new Map<string, Input>();
     private root!: HTMLElement;
     private game!: Game;
     private hooks!: ControlHooks;
@@ -103,11 +112,11 @@ class ControlBinding {
         window.addEventListener(
             'keydown',
             (e) => {
-                if (!this.hooks.accepting(e)) {
+                if (hasShortcutModifier(e) || !this.hooks.accepting(e)) {
                     return;
                 }
                 const state = this.game.status();
-                const action = actionForKey(e.key, state);
+                const action = actionForKey(controlKey(e), state);
                 if (!action) {
                     return;
                 }
@@ -149,25 +158,32 @@ class ControlBinding {
         window.addEventListener(
             'keyup',
             (e) => {
-                // Release regardless of stage so a key held across a stage change
-                // never sticks.
-                const k = normalize(e.key);
-                for (const [action, input] of Object.entries(HELD) as Array<
-                    [Action, Input]
-                >) {
-                    if (CONTROLS[action].keys.includes(k)) {
-                        this.game.release(input);
-                    }
+                const key = controlKey(e);
+                const input = this.heldKeys.get(key);
+                if (!input) {
+                    return;
+                }
+                this.heldKeys.delete(key);
+                if (![...this.heldKeys.values()].includes(input)) {
+                    this.game.release(input);
                 }
             },
             this.options,
         );
-        window.addEventListener('blur', this.game.clearInput, this.options);
+        window.addEventListener(
+            'blur',
+            () => {
+                this.heldKeys.clear();
+                this.game.clearInput();
+            },
+            this.options,
+        );
     }
     private applyKeyboardAction(e: KeyboardEvent, action: Action) {
         e.preventDefault();
         const held = HELD[action];
         if (held) {
+            this.heldKeys.set(controlKey(e), held);
             this.game.press(held);
         } else if (!e.repeat && action === 'jump') {
             this.game.jump();
