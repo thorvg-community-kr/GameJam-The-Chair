@@ -173,3 +173,22 @@ test('the real takeoff preview crosses the check and single target shift and see
         poses[0],
     );
 });
+
+test('the chart glow follows the same trimmed rail and keeps one additive layer', () => {
+    const commands = render(420, 580, 1);
+    const glow = commands.filter((cmd) => cmd.layer?.key === 'graph-glow');
+    const core = commands.find((cmd) => cmd.stroke?.width === 9 && cmd.trim);
+    assert.ok(core && glow.length > 1);
+    for (const [i, cmd] of glow.entries()) {
+        assert.equal(cmd.layer, glow[0].layer);
+        assert.equal(cmd.layer.blend, 'add');
+        assert.equal(cmd.layer.blur, undefined);
+        assert.deepEqual(cmd.points, core.points);
+        assert.deepEqual(cmd.curves, core.curves);
+        assert.deepEqual(cmd.trim, core.trim);
+        assert.ok(cmd.stroke.width > 0);
+        if (i) {
+            assert.ok(cmd.stroke.width < glow[i - 1].stroke.width);
+        }
+    }
+});

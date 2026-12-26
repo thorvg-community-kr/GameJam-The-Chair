@@ -59,11 +59,10 @@ function glow(k: Kit) {
             to: [cx + r, cy],
             radius: r,
             stops: [
-                [0, k.ctx.rgba('#ff6b57', 0.22)],
-                [1, k.ctx.rgba('#07080f', 0)],
+                [0, k.ctx.rgba('#ff705e', 0.22)],
+                [1, k.ctx.rgba('#0e101e', 0)],
             ],
         }),
-        { layer: { key: 'credits-logo-glow', blend: 'screen' } },
     );
 }
 

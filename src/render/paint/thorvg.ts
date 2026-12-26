@@ -55,6 +55,7 @@ type GroupSlot = {
 };
 const PX_TO_PT = 72 / 96;
 export type PaintPool = {
+    root: Scene | null;
     top: TopBucket[];
     texts: TextSlot[];
     layers: Map<string, LayerSlot>;
@@ -65,6 +66,7 @@ export type PaintPool = {
 };
 export function createPaintPool(): PaintPool {
     return {
+        root: null,
         top: [],
         texts: [],
         layers: new Map(),
@@ -429,7 +431,9 @@ function applyFilters(
     scene.resetEffects();
     const quality = Math.max(20, Math.round(45 * effectScale));
     if (spec.blur) {
-        scene.gaussianBlur(spec.blur * effectScale, 0, 0, quality);
+        const direction =
+            spec.blurAxis === 'x' ? 1 : spec.blurAxis === 'y' ? 2 : 0;
+        scene.gaussianBlur(spec.blur * effectScale, direction, 0, quality);
     }
     if (spec.motionBlur && spec.motionBlur.distance > 0.5) {
         scene.motionBlur(
@@ -472,6 +476,7 @@ function applyLayerEffects(
     if (
         needsUpdate(changes, scene, 'effects', [
             spec.blur,
+            spec.blurAxis,
             spec.motionBlur,
             spec.tint,
             spec.dropShadow,
@@ -920,19 +925,20 @@ export function paintThorvg(
     const env: PaintEnv = { ctx, tvg, pool, stats, next: new Map() };
     dropStale(pool, pool, items, '');
     const signature = paintOrder(env, pool, items, '');
-    // Empty the canvas before adding children: ThorVG 1.1.3 crashes if such a
-    // scene is then removed.
+    // Detach scenes before adding children. ThorVG 1.1.3 can crash when
+    // removing a scene after its children have changed.
+    const root = pool.root ?? canvas;
     const reorder = signature !== pool.signature;
     if (reorder) {
         pool.signature = '';
-        canvas.remove();
+        root.remove();
     }
     if (stats) {
         stats.topShapes = stats.poolTop = 0;
     }
     const synced = syncItems(env, pool, items, '');
     if (reorder) {
-        attach(canvas, pool, synced);
+        attach(root, pool, synced);
         // Commit the signature only after success so a failed rebuild is
         // retried.
         pool.signature = signature;

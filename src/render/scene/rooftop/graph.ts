@@ -5,9 +5,10 @@ import {
     STAGE_THREE,
     graphPointAt,
 } from '../../../game/stages/rooftop/data';
+import { effectScaleForArea } from '../../perf';
 
 import type { RenderCtx } from '../../context';
-import type { Curve, Vector } from '../../types';
+import type { Curve, LayerSpec, Vector } from '../../types';
 const ROOF = -144;
 const EDGE = STAGE_THREE.edge;
 const PANEL = { left: EDGE, right: 2920, top: -620, bottom: -150 };
@@ -229,23 +230,76 @@ function board(ctx: RenderCtx, surging: boolean) {
         );
     }
 }
+// Sample a Gaussian across the stroke, from outside to inside. Each stroke
+// covers the previous ones, so its alpha is relative to the remaining light.
+const GLOW_BANDS = Array.from({ length: 19 }, (_, i) => (9 - i) / 3.6).map(
+    (offset, i, samples) => {
+        const weight = (x: number) => Math.exp(-0.5 * x * x);
+        const remaining = samples
+            .slice(i)
+            .reduce((sum, x) => sum + weight(x), 0);
+        return { offset, alpha: weight(offset) / remaining };
+    },
+);
+
+function graphGlow(
+    ctx: RenderCtx,
+    line: ReturnType<typeof lineCurves>,
+    style: {
+        key: string;
+        width: number;
+        color: string;
+        opacity: number;
+        sigma: number;
+        area: number;
+        trim?: [number, number];
+    },
+) {
+    const path = ctx.pathCommand(line.start, line.curves);
+    const width = style.width * ctx.scale;
+    // The chart runs from its bottom-left to its top-right extremum.
+    const [x, y] = path.points[0];
+    const end = path.curves!.at(-1)!;
+    const pad = width / 2 + 1;
+    const w = Math.min(ctx.W, end[4] + pad) - Math.max(0, x - pad);
+    const h = Math.min(ctx.H, y + pad) - Math.max(0, end[5] - pad);
+    const area = Math.max(0, w) * Math.max(0, h);
+    const sigma = style.sigma * effectScaleForArea(area, style.area, 0.7);
+    const layer: LayerSpec = {
+        key: style.key,
+        blend: 'add',
+        opacity: style.opacity,
+    };
+    for (const { offset, alpha } of GLOW_BANDS) {
+        const size = width + 2 * offset * sigma;
+        if (size <= 0) {
+            break;
+        }
+        ctx.commands.push({
+            ...path,
+            open: true,
+            layer,
+            trim: style.trim,
+            stroke: {
+                width: size,
+                color: ctx.tint(style.color, alpha),
+                cap: 'round',
+            },
+        });
+    }
+}
 function restingLine(ctx: RenderCtx, surging: boolean) {
     const t = ctx.t;
     const inside = lineCurves(0, INSIDE);
     const pulse = 0.55 + 0.45 * Math.abs(Math.sin(t * 2.6));
-    ctx.beginLayer({
+    graphGlow(ctx, inside, {
         key: 'graph-rest-glow',
-        blur: 3,
-        blend: 'add',
-        opacity: (surging ? 0.35 : 0.75) * pulse,
-        effectBudget: { area: 150000, minScale: 0.7 },
-    });
-    ctx.strokePath(inside.start, inside.curves, {
         width: 13,
         color: '#3cff9a',
-        cap: 'round',
+        opacity: (surging ? 0.35 : 0.75) * pulse,
+        sigma: 3,
+        area: 150000,
     });
-    ctx.endLayer();
     ctx.strokePath(inside.start, inside.curves, {
         width: 5,
         color: '#73e6a2',
@@ -284,20 +338,15 @@ function surgeLine(ctx: RenderCtx, shown: number) {
         0,
         Math.min(1, shown / GRAPH_CORNERS[INSIDE + 1]),
     ];
-    ctx.beginLayer({
+    graphGlow(ctx, whole, {
         key: 'graph-glow',
-        blur: 5,
-        blend: 'add',
+        width: 22,
+        color: '#2bff88',
         opacity: 0.9,
-        effectBudget: { area: 170000, minScale: 0.7 },
+        sigma: 5,
+        area: 170000,
+        trim,
     });
-    ctx.strokePath(
-        whole.start,
-        whole.curves,
-        { width: 22, color: '#2bff88', cap: 'round' },
-        { trim },
-    );
-    ctx.endLayer();
     ctx.strokePath(
         whole.start,
         whole.curves,
@@ -324,19 +373,14 @@ function surgeLine(ctx: RenderCtx, shown: number) {
 function chartTip(ctx: RenderCtx, surging: boolean) {
     const tail = lineCurves(INSIDE, INSIDE + 1);
     const last = graphPointAt(GRAPH_CORNERS[INSIDE + 1]);
-    ctx.beginLayer({
+    graphGlow(ctx, tail, {
         key: 'graph-tip-glow',
-        blur: 4,
-        blend: 'add',
-        opacity: surging ? 0.75 : 0.4,
-        effectBudget: { area: 90000, minScale: 0.7 },
-    });
-    ctx.strokePath(tail.start, tail.curves, {
         width: 16,
         color: '#3cff9a',
-        cap: 'round',
+        opacity: surging ? 0.75 : 0.4,
+        sigma: 4,
+        area: 90000,
     });
-    ctx.endLayer();
     ctx.strokePath(tail.start, tail.curves, {
         width: 2.5,
         color: '#bdf5d4',

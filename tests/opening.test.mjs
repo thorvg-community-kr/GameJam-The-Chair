@@ -274,8 +274,11 @@ test('the cutscene state only poses the chair; the core snapshot is untouched', 
     assert.equal(posed.time, B.rage + 0.3);
 });
 
-test('clock frames use one ThorVG mask, trims, clips and blur', () => {
-    const iris = render(B.irisOpen + 0.4);
+test('clock frames use a small clip or a shared mask, trims and blur', () => {
+    const small = render(B.irisOpen + 0.4);
+    const aperture = small.commands.find((cmd) => cmd.group)?.group;
+    assert.ok(aperture?.clip && !aperture.mask);
+    const iris = render(B.irisOpen + 0.8);
     assert.ok(
         !iris.commands.some((c) => c.layer?.mask),
         'clock layers carry no mask of their own',
@@ -329,6 +332,11 @@ test('clock frames use one ThorVG mask, trims, clips and blur', () => {
     );
 
     const wide = render(B.riderOvertime - 0.1);
+    assert.ok(wide.frame.iris > 0 && wide.frame.iris < 1);
+    assert.ok(
+        !wide.commands.some((c) => c.kind === 'group'),
+        'a fully open viewport needs no iris mask',
+    );
     const covered = new Set(
         wide.commands
             .filter((c) => c.layer?.key?.startsWith('opening-clock-'))
@@ -365,11 +373,21 @@ test('clock frames use one ThorVG mask, trims, clips and blur', () => {
 
 test('office frames light the scene and draw the bubbles with their words', () => {
     const wide = render(B.riderOvertime + 1.5);
-    assert.ok(
-        wide.commands.some(
-            (c) =>
-                c.layer?.key === 'opening-dusk' && c.layer.blend === 'multiply',
-        ),
+    assert.ok(!wide.commands.some((c) => c.layer?.key === 'opening-dusk'));
+    assert.equal(
+        wide.commands[0].fill,
+        '#a59792',
+        'sunset tints the office wall',
+    );
+    assert.equal(
+        render(B.rage + 0.5).commands[0].fill,
+        '#2f3659',
+        'the office gets dark',
+    );
+    assert.equal(
+        render(OPENING_DURATION).commands[0].fill,
+        '#a9afbc',
+        'the handoff restores the normal palette',
     );
     assert.ok(
         wide.commands.some(
@@ -508,7 +526,7 @@ function irisBox(mask) {
 }
 const IRIS_TIMES = [2.0, 2.4, 2.8, 11.5, 11.8, 12.8, 14.6, 16.2, 18.6];
 
-test('the iris composites the office through one masked group', () => {
+test('the iris composites the office through one clipped or masked group', () => {
     for (const t of IRIS_TIMES) {
         const { frame, commands } = render(t);
         if (frame.iris === null || frame.iris <= 0 || frame.iris >= 1) {
@@ -516,9 +534,11 @@ test('the iris composites the office through one masked group', () => {
         }
         const groups = commands.filter((c) => c.kind === 'group' && c.group);
         assert.equal(groups.length, 1, `one iris group at t=${t}`);
-        const box = irisBox(groups[0].group.mask);
-        const overlays = commands.filter((c) =>
-            ['opening-dusk', 'opening-iris-clip'].includes(c.layer?.key),
+        const { mask, clip } = groups[0].group;
+        assert.notEqual(Boolean(mask), Boolean(clip));
+        const box = irisBox(mask ?? clip);
+        const overlays = commands.filter(
+            (c) => c.layer?.key === 'opening-iris-clip',
         );
         assert.ok(
             overlays.every((c) => c.points.every((p) => within(p, box))),

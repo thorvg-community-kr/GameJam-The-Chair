@@ -169,23 +169,18 @@ export function space(k: Kit): void {
             [1, kit.ctx.rgba('#081020')],
         ],
     }));
+    // These stops include the midnight sky under the glow, before the stars.
     const glow = screen(k, ROOT, 130, 26);
-    shape(
-        k,
-        ROOT,
-        ellipsePoints(130, 26, 170, 72, 24),
-        () => ({
-            from: glow,
-            to: glow,
-            radius: 170 * k.s,
-            stops: [
-                [0, k.ctx.rgba('#c33a98', 0.24)],
-                [0.6, k.ctx.rgba('#6e1c76', 0.1)],
-                [1, k.ctx.rgba('#6e1c76', 0)],
-            ],
-        }),
-        { layer: { key: 'credits-magenta-nebula', blend: 'screen' } },
-    );
+    shape(k, ROOT, ellipsePoints(130, 26, 170, 72, 24), () => ({
+        from: glow,
+        to: glow,
+        radius: 170 * k.s,
+        stops: [
+            [0, k.ctx.rgba('#cd48ae', 0.24)],
+            [0.6, k.ctx.rgba('#842e94', 0.1)],
+            [1, k.ctx.rgba('#842e94', 0)],
+        ],
+    }));
     for (let i = 0; i < 70; i++) {
         const x = lerp(e.left, e.right, hash(i));
         const y = lerp(e.top, e.bottom, hash(i + 100));

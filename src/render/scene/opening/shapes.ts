@@ -113,10 +113,27 @@ export function screenRect(
     fill: string | Gradient,
     within?: Bounds | null,
 ): void {
-    const left = Math.max(-4, within?.left ?? -4);
-    const top = Math.max(-4, within?.top ?? -4);
-    const right = Math.min(ctx.W + 4, within?.right ?? ctx.W + 4);
-    const bottom = Math.min(ctx.H + 4, within?.bottom ?? ctx.H + 4);
+    let left = -4;
+    let top = -4;
+    let right = ctx.W + 4;
+    let bottom = ctx.H + 4;
+    if (within) {
+        left = Math.max(left, within.left);
+        top = Math.max(top, within.top);
+        right = Math.min(right, within.right);
+        bottom = Math.min(bottom, within.bottom);
+    }
+    if (
+        typeof fill !== 'string' &&
+        fill.radius !== undefined &&
+        fill.stops.at(-1)?.[1][3] === 0
+    ) {
+        const [x, y] = fill.from;
+        left = Math.max(left, x - fill.radius);
+        top = Math.max(top, y - fill.radius);
+        right = Math.min(right, x + fill.radius);
+        bottom = Math.min(bottom, y + fill.radius);
+    }
     if (right <= left || bottom <= top) {
         return;
     }
