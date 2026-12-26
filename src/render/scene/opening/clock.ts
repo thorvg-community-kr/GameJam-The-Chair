@@ -1,6 +1,6 @@
+import { EDGE, softBeam } from './light';
 import {
     circle,
-    clipPolygon,
     dialCircle,
     linear,
     mix,
@@ -12,7 +12,7 @@ import {
     screenRect,
 } from './shapes';
 import { roofShape } from '../office/skyline';
-import { underOfficeTint, windowView } from '../office/window-view';
+import { officeShade, windowView } from '../office/window-view';
 
 import type { OpeningFrame } from './timeline';
 import type { RenderCtx } from '../../context';
@@ -65,7 +65,7 @@ function tower(
     pane: Pane,
     t: Tower,
     body: string,
-    dusk: number,
+    lit?: string,
 ) {
     const left = pane.x + t.x * pane.w;
     const width = t.w * pane.w;
@@ -91,11 +91,10 @@ function tower(
             color: body,
         },
     );
-    if (dusk <= 0.3) {
+    if (!lit) {
         return;
     }
     const size = width * 0.14;
-    const lit = underOfficeTint(windowView(dusk).lit, dusk);
     for (let y = top + size * 1.5; y + size < base - size; y += size * 3) {
         for (const x of [left + width * 0.28, left + width * 0.58]) {
             polygon(
@@ -111,16 +110,6 @@ function tower(
         }
     }
 }
-function windowSkyline(ctx: RenderCtx, pane: Pane, dusk: number) {
-    const building = underOfficeTint(windowView(dusk).building, dusk);
-    const far = underOfficeTint(windowView(dusk).buildingFar, dusk);
-    for (const t of BACK_ROW) {
-        tower(ctx, pane, t, far, 0);
-    }
-    for (const t of FRONT_ROW) {
-        tower(ctx, pane, t, building, dusk);
-    }
-}
 export function drawClock(ctx: RenderCtx, frame: OpeningFrame): void {
     const { cx, cy, R } = clockLayout(ctx, frame);
     const { dusk, wx, wy, ww, layer, at, squash, shape } = drawClockWindow(
@@ -132,7 +121,7 @@ export function drawClock(ctx: RenderCtx, frame: OpeningFrame): void {
     );
     const wh = R * 1.7;
     const view = windowView(dusk);
-    const tinted = (color: string) => underOfficeTint(color, dusk);
+    const tinted = officeShade(dusk);
     polygon(
         ctx,
         [
@@ -303,7 +292,14 @@ function drawWindowBackdrop(
         frame: OpeningFrame;
     },
 ) {
-    windowSkyline(ctx, { x: wx, y: wy, w: ww, h: wh }, dusk);
+    const pane = { x: wx, y: wy, w: ww, h: wh };
+    const lit = dusk > 0.3 ? tinted(view.lit) : undefined;
+    for (const t of BACK_ROW) {
+        tower(ctx, pane, t, tinted(view.buildingFar));
+    }
+    for (const t of FRONT_ROW) {
+        tower(ctx, pane, t, tinted(view.building), lit);
+    }
     ctx.endLayer();
     layer('mullion');
     polygon(
@@ -320,40 +316,25 @@ function drawWindowBackdrop(
     if (dusk < 1) {
         layer('sunpatch', {
             blend: 'screen',
-            blur: 10,
+            blur: 11,
+            blurAxis: 'y',
             opacity: (1 - dusk) * 0.55,
         });
-        // Light past three sigma off screen never blurs back into view.
-        const reach = 30;
-        const patch = clipPolygon(
-            [
-                [wx + ww, wy],
-                [wx + ww + radius * 2.4, wy + radius * 0.7],
-                [wx + ww + radius * 2.4, wy + wh + radius * 1.4],
-                [wx + ww, wy + wh],
+        const x = wx + ww;
+        const far = x + radius * 2.4;
+        softBeam(ctx, {
+            start: [
+                [x, wy],
+                [x, wy + wh],
             ],
-            {
-                left: -reach,
-                top: -reach,
-                right: ctx.W + reach,
-                bottom: ctx.H + reach,
-            },
-        );
-        if (patch.length >= 3) {
-            polygon(
-                ctx,
-                patch,
-                linear(
-                    ctx,
-                    [wx + ww, 0],
-                    [wx + ww + radius * 2.4, 0],
-                    [
-                        [0, '#ffd59a'],
-                        [1, '#ffd59a00'],
-                    ],
-                ),
-            );
-        }
+            end: [
+                [far, wy + radius * 0.7],
+                [far, wy + wh + radius * 1.4],
+            ],
+            sigma: 10,
+            color: '#ffd59a',
+            clip: { left: -2, top: -30, right: ctx.W + 2, bottom: ctx.H + 30 },
+        });
         ctx.endLayer();
     }
     drawClockScene(layer, radius, at, ctx, {
@@ -398,7 +379,7 @@ function drawClockScene(
     push(ctx, circle(ox, oy, radius * 0.07).command('#c9604a'));
     push(ctx, circle(ox, oy, radius * 0.03).command('#f1d6b6'));
     ctx.endLayer();
-    layer('glass', { blend: 'screen', opacity: 0.5 });
+    // Screening white over the opaque dial is ordinary alpha blending.
     const g = new PathBuilder(...at(-0.72, -0.25))
         .cubic(
             at(-0.65, -0.7)[0],
@@ -423,10 +404,16 @@ function drawClockScene(
     push(
         ctx,
         g.command(
-            linear(ctx, at(-0.7, -0.7), at(0, -0.2), [
-                [0, '#ffffff'],
-                [1, '#ffffff00'],
-            ]),
+            linear(
+                ctx,
+                at(-0.7, -0.7),
+                at(0, -0.2),
+                [
+                    [0, '#ffffff'],
+                    [1, '#ffffff00'],
+                ],
+                0.5,
+            ),
         ),
     );
 }
@@ -608,8 +595,6 @@ function drawClockWindow(
     return { dusk, wx, wy, ww, layer, at, squash, shape };
 }
 
-// 1 - Phi(k) for a Gaussian edge, sampled every sigma from -3 to +3.
-const EDGE = [0.99865, 0.97725, 0.84134, 0.5, 0.15866, 0.02275, 0.00135];
 /** A blurred disc as an analytic radial gradient instead of a blur pass. */
 function softShadow(
     ctx: RenderCtx,

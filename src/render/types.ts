@@ -37,6 +37,7 @@ export type LayerSpec = {
     key: string;
     // Gaussian sigma in screen px.
     blur?: number;
+    blurAxis?: 'x' | 'y';
     // Screen px; degrees clockwise from +x.
     motionBlur?: { distance: number; angle: number };
     blend?: Blend;

@@ -833,3 +833,26 @@ test('reordering layers keeps the raster transform on the canvas root', () => {
     assert.deepEqual(canvas.paints, [root]);
     assert.deepEqual(root.children, [pool.top[0].scene]);
 });
+
+test('incremental ThorVG blur tracks direction independently of sigma', () => {
+    const { TVG, canvas } = fakeThorvg();
+    const directions = [];
+    TVG.Scene.prototype.gaussianBlur = function (sigma, direction) {
+        directions.push([sigma, direction]);
+        return this;
+    };
+    const ctx = createRenderCtx({});
+    const pool = createPaintPool();
+    const layer = { key: 'beam', blur: 6 };
+    ctx.commands = [square(20, layer)];
+    for (const axis of [undefined, 'x', 'x', 'y', undefined]) {
+        layer.blurAxis = axis;
+        paint(ctx, TVG, canvas, pool, { incremental: true });
+    }
+    assert.deepEqual(directions, [
+        [6, 0],
+        [6, 1],
+        [6, 2],
+        [6, 0],
+    ]);
+});

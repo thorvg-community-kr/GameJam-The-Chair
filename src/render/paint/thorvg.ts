@@ -431,7 +431,9 @@ function applyFilters(
     scene.resetEffects();
     const quality = Math.max(20, Math.round(45 * effectScale));
     if (spec.blur) {
-        scene.gaussianBlur(spec.blur * effectScale, 0, 0, quality);
+        const direction =
+            spec.blurAxis === 'x' ? 1 : spec.blurAxis === 'y' ? 2 : 0;
+        scene.gaussianBlur(spec.blur * effectScale, direction, 0, quality);
     }
     if (spec.motionBlur && spec.motionBlur.distance > 0.5) {
         scene.motionBlur(
@@ -474,6 +476,7 @@ function applyLayerEffects(
     if (
         needsUpdate(changes, scene, 'effects', [
             spec.blur,
+            spec.blurAxis,
             spec.motionBlur,
             spec.tint,
             spec.dropShadow,

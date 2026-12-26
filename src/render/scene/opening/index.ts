@@ -1,11 +1,6 @@
 import { drawBubbles } from './bubble';
 import { commandBounds, cullInsideIris, drawClock, irisHole } from './clock';
-import {
-    drawChairMood,
-    drawOfficeLight,
-    drawRageFlash,
-    drawSunbeams,
-} from './mood';
+import { drawChairMood, drawOfficeLight, drawRageFlash } from './mood';
 import { circle } from './shapes';
 import { OPENING_BEATS } from './timeline';
 import { drawWorld } from '../office/world';
@@ -25,10 +20,9 @@ export {
 } from './timeline';
 
 /**
- * The clock is drawn first without masks, then the office is composited on
- * top through the circular iris as an alpha mask, instead of cutting every
- * clock layer with an inverted mask. A path clip is not used here: the GL
- * engine re-applies a Scene clip for every child shape.
+ * Draw the clock once and reveal the office through one circular iris.
+ * A small clip avoids a viewport-sized alpha buffer. On larger groups GL
+ * repeats the clip for too many children, so use a shared alpha mask.
  */
 export function drawOpening(ctx: RenderCtx, frame: OpeningFrame): void {
     ctx.commands = [];
@@ -49,7 +43,10 @@ export function drawOpening(ctx: RenderCtx, frame: OpeningFrame): void {
         drawOffice(ctx, frame, box);
         if (hole && box) {
             const mask = circle(hole.x, hole.y, hole.r).command('#ffffff');
-            ctx.commands = [...clock, ...throughIris(ctx.commands, mask, box)];
+            ctx.commands = [
+                ...clock,
+                ...throughIris(ctx.commands, mask, box, hole.r <= ctx.W / 4),
+            ];
         }
     } else {
         ctx.commands = clock;
@@ -97,7 +94,7 @@ const clippable = (cmd: DrawCommand) =>
 /** Commands after the last blend layer this few take the iris as a clip. */
 const CLIP_TAIL = 24;
 /**
- * Plain office commands share one masked group Scene. ThorVG 1.1.3's SW
+ * Plain office commands share one group Scene. ThorVG 1.1.3's SW
  * engine drops the blend of a layer inside a masked group or with its own
  * mask, so blend layers stay outside and take the iris as a clip; they hold
  * only a few shapes, so GL's per-shape clip stays cheap.
@@ -110,10 +107,15 @@ function throughIris(
     office: DrawCommand[],
     mask: PathCommand,
     box: Bounds,
+    small: boolean,
 ): DrawCommand[] {
     const shown = office.filter(
         (cmd) => cmd.kind === 'group' || overlaps(commandBounds(cmd), box),
     );
+    const group =
+        small && shown.length <= 100
+            ? { key: 'opening-iris-small', clip: mask }
+            : { key: 'opening-iris', mask };
     const plainAfter: number[] = new Array<number>(shown.length + 1);
     plainAfter[shown.length] = 0;
     for (let i = shown.length - 1; i >= 0; i--) {
@@ -165,7 +167,7 @@ function throughIris(
             out.push({
                 kind: 'group',
                 points: [],
-                group: { key: 'opening-iris', mask },
+                group,
             });
             open = true;
         }
@@ -186,7 +188,6 @@ function drawOffice(ctx: RenderCtx, frame: OpeningFrame, iris: Bounds | null) {
     ctx.cutscene = false;
     ctx.windowDusk = 1;
     ctx.chairPose = { backrest: 0, riderPop: 0, shiver: 0 };
-    drawSunbeams(ctx, frame);
     drawOfficeLight(ctx, frame, iris);
     drawChairMood(ctx, frame);
     drawRageFlash(ctx, frame, OPENING_BEATS.rage);
