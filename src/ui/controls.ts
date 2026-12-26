@@ -68,6 +68,9 @@ export function actionForKey(key: string, state: GameStatus): Action | null {
     }
     return null;
 }
+function hasShortcutModifier(event: KeyboardEvent): boolean {
+    return event.metaKey || event.ctrlKey || event.altKey;
+}
 function controlKey(event: KeyboardEvent): string {
     return /^Key[WASD]$/.test(event.code)
         ? event.code.slice(3).toLowerCase()
@@ -109,12 +112,7 @@ class ControlBinding {
         window.addEventListener(
             'keydown',
             (e) => {
-                if (
-                    e.metaKey ||
-                    e.ctrlKey ||
-                    e.altKey ||
-                    !this.hooks.accepting(e)
-                ) {
+                if (hasShortcutModifier(e) || !this.hooks.accepting(e)) {
                     return;
                 }
                 const state = this.game.status();
