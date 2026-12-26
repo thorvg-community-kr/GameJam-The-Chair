@@ -28,14 +28,14 @@
 <label class="volume-row"><span data-i18n="settings.bgm">Music</span><input type="range" min="0" max="100" step="5" data-volume="bgm"><output data-volume-value="bgm">100%</output></label>
 <label class="volume-row"><span data-i18n="settings.sfx">Sound effects</span><input type="range" min="0" max="100" step="5" data-volume="sfx"><output data-volume-value="sfx">100%</output></label>
 </div>
-<label class="settings-row"><span data-i18n="settings.resolution">Resolution</span><select data-resolution>
+<div class="settings-row"><div class="resolution-label"><label for="chair-resolution" data-i18n="settings.resolution">Resolution</label><output id="chair-raster" for="chair-resolution" data-raster></output></div><select id="chair-resolution" data-resolution aria-describedby="chair-raster">
 <option value="auto" data-i18n="resolution.auto">Auto</option>
 <option value="native" data-i18n="resolution.native">Original</option>
 <option value="960" data-i18n="resolution.960">Up to 960 px</option>
 <option value="1280" data-i18n="resolution.1280">Up to 1280 px</option>
 <option value="1920" data-i18n="resolution.1920">Up to 1920 px</option>
 <option value="2560" data-i18n="resolution.2560">Up to 2560 px</option>
-</select></label>
+</select></div>
 <div class="settings-row"><span data-i18n="settings.language">Language</span><div class="menu-actions" role="group" aria-label="Language / 언어"><button data-locale="en" lang="en">EN</button><button data-locale="ko" lang="ko">한국어</button></div></div>
 <div class="menu-actions"><button class="start" data-settings-close data-i18n="settings.close">Done</button></div>
 </div></div>

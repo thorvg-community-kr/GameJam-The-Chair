@@ -65,6 +65,48 @@ function bindSliders(
     render();
 }
 
+function bindResolution(
+    root: HTMLElement,
+    onResolution: SettingsOptions['onResolution'],
+    signal: AbortSignal,
+) {
+    const select = root.querySelector<HTMLSelectElement>('[data-resolution]');
+    if (!select) {
+        return;
+    }
+    select.value = loadResolution();
+    select.addEventListener(
+        'change',
+        () => {
+            const next = parseResolution(select.value);
+            onResolution(next);
+            saveResolution(next);
+        },
+        { signal },
+    );
+
+    const output = root.querySelector<HTMLOutputElement>('[data-raster]');
+    const tvg = root.querySelector<HTMLCanvasElement>('[data-tvg]');
+    const base = root.querySelector<HTMLCanvasElement>('[data-base]');
+    if (!output || !tvg || !base) {
+        return;
+    }
+    const showSize = () => {
+        const { width, height } = tvg.hidden ? base : tvg;
+        output.value = `${width} × ${height}`;
+    };
+    const observer = new MutationObserver(showSize);
+    for (const canvas of [tvg, base]) {
+        observer.observe(canvas, {
+            attributeFilter: ['width', 'height', 'hidden'],
+        });
+    }
+    signal.addEventListener('abort', () => observer.disconnect(), {
+        once: true,
+    });
+    showSize();
+}
+
 function trapFocus(panel: HTMLElement, event: KeyboardEvent) {
     const targets = [
         ...panel.querySelectorAll<HTMLElement>(
@@ -125,20 +167,11 @@ export function createSettings(
         (next, changed) => options.onAudio(next, changed),
         controller.signal,
     );
-    const resolution =
-        root.querySelector<HTMLSelectElement>('[data-resolution]');
-    if (resolution) {
-        resolution.value = loadResolution();
-        resolution.addEventListener(
-            'change',
-            () => {
-                const next = parseResolution(resolution.value);
-                options.onResolution(next);
-                saveResolution(next);
-            },
-            listen,
-        );
-    }
+    bindResolution(
+        root,
+        (next) => options.onResolution(next),
+        controller.signal,
+    );
     button?.addEventListener(
         'click',
         () => (isOpen ? close() : open()),
