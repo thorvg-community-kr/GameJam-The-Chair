@@ -286,7 +286,18 @@ test('orbit keys steer while earlier stages keep their jump binding', () => {
         assert.equal(actionForKey(key, state), action);
     }
     for (const stage of [1, 2, 3, 4, 5]) {
-        for (const key of ['a', 'd', 'q', 'e', 'f']) {
+        for (const [letter, arrow] of Object.entries({
+            a: 'ArrowLeft',
+            d: 'ArrowRight',
+            w: 'ArrowUp',
+            s: 'ArrowDown',
+        })) {
+            const status = { ...state, stage };
+            const expected = actionForKey(arrow, status);
+            assert.equal(actionForKey(letter, status), expected);
+            assert.equal(actionForKey(letter.toUpperCase(), status), expected);
+        }
+        for (const key of ['q', 'e', 'f']) {
             assert.equal(
                 actionForKey(key, { ...state, stage }),
                 null,
