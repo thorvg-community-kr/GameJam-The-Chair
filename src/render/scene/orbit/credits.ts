@@ -30,10 +30,6 @@ const CUTS: Record<CreditCut, (k: Kit, u: number) => void> = {
     clockout: drawClockout,
 };
 
-/** Cuts that keep the two specks from the ultra-wide shot behind them. */
-export const creditsKeepSpecks = (t: number): boolean =>
-    creditCut(t)?.cut === 'badges';
-
 /**
  * The clock-out credits: six hard-cut gags, each a pure function of ending
  * time drawn over the epilogue's earth backdrop.

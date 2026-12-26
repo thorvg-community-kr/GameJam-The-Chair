@@ -1,6 +1,6 @@
 import { PaintChanges, needsUpdate } from './changes';
 import { effectScaleForArea } from '../perf';
-import { canvasBox } from './commands';
+import { canvasBox, onCanvas } from './commands';
 import { lottieSource } from '../lottie';
 
 import type { RenderStats } from '../perf';
@@ -55,6 +55,7 @@ type GroupSlot = {
 };
 const PX_TO_PT = 72 / 96;
 export type PaintPool = {
+    root: Scene | null;
     top: TopBucket[];
     texts: TextSlot[];
     layers: Map<string, LayerSlot>;
@@ -65,6 +66,7 @@ export type PaintPool = {
 };
 export function createPaintPool(): PaintPool {
     return {
+        root: null,
         top: [],
         texts: [],
         layers: new Map(),
@@ -128,8 +130,27 @@ function fillOf(
     fill.setStops(...g.stops);
     return fill;
 }
-function tracePath(s: Shape, cmd: PathCommand) {
+// Only the verb sequence is shared. Coordinates always come from this frame.
+const polygonCommands = new Map<number, Parameters<Shape['appendPath']>[0]>();
+function tracePath(tvg: ThorVGNamespace, s: Shape, cmd: PathCommand) {
     s.reset();
+    const count = cmd.points.length;
+    if (count >= 3 && !cmd.curves?.length) {
+        const key = cmd.open ? -count : count;
+        let commands = polygonCommands.get(key);
+        if (!commands) {
+            const { MoveTo, LineTo, Close } = tvg.PathCommand;
+            const verbs = Array.from({ length: count }, (_, i) =>
+                i === 0 ? MoveTo : LineTo,
+            );
+            commands = cmd.open ? verbs : [...verbs, Close];
+            if (count <= 256) {
+                polygonCommands.set(key, commands);
+            }
+        }
+        s.appendPath(commands, cmd.points);
+        return;
+    }
     s.moveTo(...cmd.points[0]);
     for (let j = 1; j < cmd.points.length; j++) {
         s.lineTo(...cmd.points[j]);
@@ -149,14 +170,9 @@ function applyShape(
     cmd: PathCommand,
 ) {
     const geometryChanged = pool.changes?.pathChanged(s, cmd) ?? true;
-    const paintChanged = needsUpdate(pool.changes, s, 'paint', [
-        cmd.fill,
-        cmd.stroke,
-        cmd.trim,
-        cmd.blend,
-    ]);
+    const paintChanged = pool.changes?.paintChanged(s, cmd) ?? true;
     if (geometryChanged) {
-        tracePath(s, cmd);
+        tracePath(tvg, s, cmd);
     }
     if (paintChanged) {
         const style = applyShapeStroke(cmd, s, ctx, tvg, pool.styled);
@@ -429,7 +445,9 @@ function applyFilters(
     scene.resetEffects();
     const quality = Math.max(20, Math.round(45 * effectScale));
     if (spec.blur) {
-        scene.gaussianBlur(spec.blur * effectScale, 0, 0, quality);
+        const direction =
+            spec.blurAxis === 'x' ? 1 : spec.blurAxis === 'y' ? 2 : 0;
+        scene.gaussianBlur(spec.blur * effectScale, direction, 0, quality);
     }
     if (spec.motionBlur && spec.motionBlur.distance > 0.5) {
         scene.motionBlur(
@@ -472,6 +490,7 @@ function applyLayerEffects(
     if (
         needsUpdate(changes, scene, 'effects', [
             spec.blur,
+            spec.blurAxis,
             spec.motionBlur,
             spec.tint,
             spec.dropShadow,
@@ -503,7 +522,7 @@ function applyClipAndMask(
             slot.clip = new tvg.Shape();
             scene.clip(slot.clip);
         }
-        tracePath(slot.clip, spec.clip);
+        tracePath(tvg, slot.clip, spec.clip);
         slot.clip.fill(255, 255, 255, 255);
     }
     if (spec.mask && needsUpdate(changes, scene, 'mask', spec.mask)) {
@@ -518,7 +537,7 @@ function applyClipAndMask(
             );
         }
         const fill = spec.mask.fill;
-        tracePath(slot.mask, spec.mask);
+        tracePath(tvg, slot.mask, spec.mask);
         if (fill === null) {
             slot.mask.fill(255, 255, 255, 255);
         } else if (typeof fill === 'string') {
@@ -920,19 +939,20 @@ export function paintThorvg(
     const env: PaintEnv = { ctx, tvg, pool, stats, next: new Map() };
     dropStale(pool, pool, items, '');
     const signature = paintOrder(env, pool, items, '');
-    // Empty the canvas before adding children: ThorVG 1.1.3 crashes if such a
-    // scene is then removed.
+    // Detach scenes before adding children. ThorVG 1.1.3 can crash when
+    // removing a scene after its children have changed.
+    const root = pool.root ?? canvas;
     const reorder = signature !== pool.signature;
     if (reorder) {
         pool.signature = '';
-        canvas.remove();
+        root.remove();
     }
     if (stats) {
         stats.topShapes = stats.poolTop = 0;
     }
     const synced = syncItems(env, pool, items, '');
     if (reorder) {
-        attach(canvas, pool, synced);
+        attach(root, pool, synced);
         // Commit the signature only after success so a failed rebuild is
         // retried.
         pool.signature = signature;
@@ -1049,7 +1069,7 @@ function syncTopShape(
     bucket: TopBucket,
     cmd: PathCommand,
 ) {
-    if (!canvasBox(cmd, ctx.W, ctx.H)) {
+    if (!onCanvas(cmd, ctx.W, ctx.H)) {
         return;
     }
     let s = bucket.shapes.at(bucket.used);

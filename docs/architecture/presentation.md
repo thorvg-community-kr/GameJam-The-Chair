@@ -17,6 +17,33 @@ DOM은 집중력, 메뉴, 터치 컨트롤, 종료 panel처럼 조작과 접근�
 
 장면 함수는 `RenderCtx`의 polygon, path, gradient, layer helper를 호출합니다. helper는 화면 좌표의 `DrawCommand[]`를 만듭니다. `paint()`는 명령을 ThorVG `Shape`와 `Scene`으로 변환하고 `Canvas.update().render()`를 실행합니다.
 
+### ThorVG raster size
+
+Camera positions, text layout and input remain in CSS pixels. The root ThorVG
+`Scene` maps those coordinates to the backing buffer. WebCanvas DPR scaling is
+disabled because the root already applies it. The F3 panel reports the actual
+raster size and its ratio to the CSS width.
+
+The resolution selector in Settings shows the current buffer dimensions.
+Changes apply to the next frame and persist in
+`the-chair-resolution`. The game, motion preview and replay tool read it on
+startup. Original follows the uncapped WebCanvas scale, including its pixel
+rounding. The 960, 1280, 1920 and 2560 px choices cap the width without
+upscaling smaller displays. Only Auto (the default) adapts to the scene or
+paint time.
+
+- WebGL uses the WebCanvas DPR curve up to 1800 physical pixels wide. The title
+  and opening share a 1440 pixel cap through all six iris transitions.
+- Software rendering starts with an 800 pixel cap. Four consecutive paints over
+  14 ms lower the cap one step. Ninety consecutive paints under 7 ms raise it
+  one step. The available caps are 640, 800 and 1000 pixels. A size change takes
+  effect before the next paint so resizing never clears a completed frame.
+
+These limits trade some sharpness on large displays for less work in blur,
+blend and mask buffers. Check both `?renderer=gl` and `?renderer=sw` when tuning
+them. Measure browser frame intervals as well as CPU paint time because WebGL
+submits work asynchronously.
+
 ## ThorVG 사용 범위
 
 게임 장면은 다음 ThorVG 기능을 사용합니다.
@@ -46,13 +73,50 @@ Canvas2D fallback은 기본 path, fill, stroke, gradient, blend를 그립니다.
 
 `RenderCtx`는 offset, rotation, scale, mirror, 현재 layer를 공유합니다. 장면 helper는 바꾼 값을 호출 범위 안에서 복구해야 합니다. layer는 중첩 stack이 아니므로 `beginLayer()`와 `endLayer()`를 겹쳐 사용하지 않습니다.
 
-A `kind: 'group'` command wraps every command, text and layer up to its closing marker (`group: null`) in one ThorVG `Scene` and applies a single clip or mask to that Scene. Layers inside a group get their own Scenes keyed by the group prefix, so a layer moving in and out of a group never shares a Scene. The opening iris draws the clock without masks and then covers it with the office through the circular iris: runs of plain office commands share an alpha-mask group, and blend layers stay outside the group with the iris as their clip. The GL engine re-applies a Scene clip for every child shape, so groups with many children use a mask instead of a clip; ThorVG 1.1.3's SW engine drops the blend of a layer inside a masked group or with its own mask, so blend layers use a clip. Clock commands that lie entirely inside the iris circle are dropped before painting.
+A `kind: 'group'` command wraps every command, text and layer up to its closing
+marker (`group: null`) in a ThorVG `Scene`. A group prefix keeps pooled child
+Scenes separate from copies outside the group.
+
+The opening draws the clock first and reveals the office through a circular
+iris. A small aperture with at most 100 commands uses a path clip. As the
+circle and child count grow, a shared alpha mask avoids repeating the clip
+for every child on GL. Each approach has its own pool key. Blend layers stay
+outside the group with the iris as their clip because ThorVG 1.1.3 SW drops
+their blend inside a masked group. The renderer skips covered clock commands
+and removes the entire clock and mask once the iris covers the viewport.
+
+### Light and glow costs
+
+- The title and opening apply a uniform tint to freshly generated office
+  colours. The light beams screen over the tinted surfaces, using a colour
+  calibrated for mid-grey. Text, HUD and effects drawn afterwards keep their
+  own colours.
+- A soft beam uses a gradient at the near edge and a one-axis ThorVG blur
+  across the shaft. A change to `blurAxis` invalidates the cached filter even
+  when the blur radius stays constant.
+- The rooftop graph draws concentric strokes with shared geometry and trim
+  inside each additive Scene. This keeps the glow on the rail without
+  filtering the empty space in its bounding box.
 
 `paint/commands.ts`는 순서를 유지하며 인접한 호환 layer를 묶습니다. `paint/thorvg.ts`는 shape, text, scene 풀을 재사용합니다. 새 paint 속성을 추가하면 다음 프레임에 이전 값이 남지 않도록 reset 처리도 추가해야 합니다. 카메라와 바퀴 회전은 이전 draw 결과를 사용하며, 스테이지 변경이나 시간 역행에서 초기화됩니다.
 
+### Geometry and path updates
+
+The office skips props whose full width falls outside the camera, keeping
+three screen pixels of margin. Expand the bounds in `scene/office/world.ts`
+when adding details that extend past a prop. The window cache stores world
+coordinates by window index, seed and position. Camera transforms, dusk colors
+and flickering lights still follow the current frame, including replay seeks.
+
+The opening iris and the paint culler use `pathBounds` to include every
+Bézier control point before adding their own margins. ThorVG receives straight
+paths with at least three vertices in one `Shape.appendPath` call. Paths of the
+same length and closure can share the command sequence. Each call passes the
+current coordinates. Curves still use `cubicTo`.
+
 ### Incremental cutscene updates
 
-The opening and the parked orbit ending opt into incremental ThorVG updates.
+The title, opening and parked orbit ending opt into incremental ThorVG updates.
 The paint pool keeps each Scene and compares path coordinates, paint, text,
 Lottie properties, filters, clipping, and masks with its last applied values.
 Only changed properties cross into ThorVG. Coordinate snapshots store numbers

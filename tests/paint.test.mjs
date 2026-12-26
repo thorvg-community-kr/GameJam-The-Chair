@@ -39,6 +39,7 @@ function fakeThorvg() {
         'blend',
         'visible',
         'appendRect',
+        'appendPath',
         'opacity',
     ]) {
         Shape.prototype[name] = chain;
@@ -169,6 +170,7 @@ function fakeThorvgDetails(log, Shape, Scene, Text) {
         Canvas,
         LinearGradient: Gradient,
         RadialGradient: Gradient,
+        PathCommand: { Close: 0, MoveTo: 1, LineTo: 2, CubicTo: 3 },
         BlendMethod: { Normal: 0, Multiply: 1, Screen: 2, Add: 3, Overlay: 4 },
         StrokeCap: { Butt: 0, Round: 1 },
         StrokeJoin: { Round: 1 },
@@ -628,6 +630,41 @@ test('incremental paint detects nested edits and restores paths after a backward
     assert.equal(log.filter((x) => x === 'shape-reset').length, 1);
 });
 
+test('incremental paths detect curve edits, closure and switching back to a solid fill', () => {
+    const { TVG, canvas, log } = fakeThorvg();
+    const ctx = createRenderCtx({});
+    const pool = createPaintPool();
+    ctx.commands = [square(10)];
+    const path = ctx.commands[0];
+    const widths = [];
+    TVG.Shape.prototype.stroke = function ({ width }) {
+        widths.push(width);
+        return this;
+    };
+    const draw = () => {
+        log.length = 0;
+        paint(ctx, TVG, canvas, pool, { incremental: true });
+        return log.filter((item) => item === 'shape-reset').length;
+    };
+    assert.equal(draw(), 1);
+    path.curves = [[2, 3, 4, 5, 6, 7]];
+    assert.equal(draw(), 1);
+    assert.equal(draw(), 0);
+    path.curves[0][4]++;
+    assert.equal(draw(), 1);
+    path.open = true;
+    assert.equal(draw(), 1);
+    delete path.curves;
+    assert.equal(draw(), 1);
+    path.stroke = { width: 3, color: '#ffffff' };
+    assert.equal(draw(), 0);
+    path.stroke.width = 5;
+    assert.equal(draw(), 0);
+    delete path.stroke;
+    assert.equal(draw(), 0);
+    assert.deepEqual(widths, [3, 5, 0]);
+});
+
 test('incremental masks update only when changed and disappearing masks replace their Scene', () => {
     const { TVG, canvas, log } = fakeThorvg();
     const ctx = createRenderCtx({});
@@ -815,4 +852,76 @@ test('a layer inside a group that drops its mask is replaced inside the group Sc
     assert.equal(canvas.paints[0], group);
     assert.equal(group.children.length, 1);
     assert.notEqual(group.children[0], masked);
+});
+
+test('reordering layers keeps the raster transform on the canvas root', () => {
+    const { TVG, canvas } = fakeThorvg();
+    const ctx = createRenderCtx({});
+    Object.assign(ctx, { W: 400, H: 300 });
+    const pool = createPaintPool();
+    const root = new TVG.Scene();
+    pool.root = root;
+    canvas.add(root);
+    frame(ctx, 2, 3);
+    paint(ctx, TVG, canvas, pool);
+    assert.equal(root.children.length, 2);
+    frame(ctx, 0, 4);
+    paint(ctx, TVG, canvas, pool);
+    assert.deepEqual(canvas.paints, [root]);
+    assert.deepEqual(root.children, [pool.top[0].scene]);
+});
+
+test('incremental ThorVG blur tracks direction independently of sigma', () => {
+    const { TVG, canvas } = fakeThorvg();
+    const directions = [];
+    TVG.Scene.prototype.gaussianBlur = function (sigma, direction) {
+        directions.push([sigma, direction]);
+        return this;
+    };
+    const ctx = createRenderCtx({});
+    const pool = createPaintPool();
+    const layer = { key: 'beam', blur: 6 };
+    ctx.commands = [square(20, layer)];
+    for (const axis of [undefined, 'x', 'x', 'y', undefined]) {
+        layer.blurAxis = axis;
+        paint(ctx, TVG, canvas, pool, { incremental: true });
+    }
+    assert.deepEqual(directions, [
+        [6, 0],
+        [6, 1],
+        [6, 2],
+        [6, 0],
+    ]);
+});
+
+test('ThorVG batches polygon vertices without sharing coordinates or closing open paths', () => {
+    const { TVG, canvas } = fakeThorvg();
+    const ctx = createRenderCtx({});
+    const pool = createPaintPool();
+    const paths = [];
+    const curves = [];
+    TVG.Shape.prototype.appendPath = function (commands, points) {
+        paths.push({ commands, points });
+        return this;
+    };
+    TVG.Shape.prototype.cubicTo = function (...args) {
+        curves.push(args);
+        return this;
+    };
+    const points = [2, 1, 4, 9, 6, 12];
+    ctx.commands = [
+        square(1),
+        { ...square(2), open: true },
+        square(3),
+        { ...square(4), curves: [points] },
+    ];
+    paint(ctx, TVG, canvas, pool);
+    assert.equal(paths.length, 3);
+    assert.deepEqual(paths[0].commands, [1, 2, 2, 2, 0]);
+    assert.deepEqual(paths[1].commands, [1, 2, 2, 2]);
+    assert.equal(paths[0].commands, paths[2].commands);
+    for (const [i, path] of paths.entries()) {
+        assert.equal(path.points, ctx.commands[i].points);
+    }
+    assert.deepEqual(curves, [points]);
 });

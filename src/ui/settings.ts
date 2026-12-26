@@ -1,6 +1,8 @@
 import { AUDIO_CHANNELS, saveAudioSettings } from './audio-settings';
+import { loadResolution, parseResolution, saveResolution } from '../resolution';
 
 import type { AudioChannel, AudioSettings } from './audio-settings';
+import type { Resolution } from '../resolution';
 
 export type SettingsPanel = {
     readonly open: boolean;
@@ -9,6 +11,7 @@ export type SettingsPanel = {
 };
 
 type SettingsOptions = {
+    onResolution(resolution: Resolution): void;
     audio: AudioSettings;
     onAudio(settings: AudioSettings, changed: AudioChannel): void;
     onOpen(): void;
@@ -62,10 +65,52 @@ function bindSliders(
     render();
 }
 
+function bindResolution(
+    root: HTMLElement,
+    onResolution: SettingsOptions['onResolution'],
+    signal: AbortSignal,
+) {
+    const select = root.querySelector<HTMLSelectElement>('[data-resolution]');
+    if (!select) {
+        return;
+    }
+    select.value = loadResolution();
+    select.addEventListener(
+        'change',
+        () => {
+            const next = parseResolution(select.value);
+            onResolution(next);
+            saveResolution(next);
+        },
+        { signal },
+    );
+
+    const output = root.querySelector<HTMLOutputElement>('[data-raster]');
+    const tvg = root.querySelector<HTMLCanvasElement>('[data-tvg]');
+    const base = root.querySelector<HTMLCanvasElement>('[data-base]');
+    if (!output || !tvg || !base) {
+        return;
+    }
+    const showSize = () => {
+        const { width, height } = tvg.hidden ? base : tvg;
+        output.value = `${width} × ${height}`;
+    };
+    const observer = new MutationObserver(showSize);
+    for (const canvas of [tvg, base]) {
+        observer.observe(canvas, {
+            attributeFilter: ['width', 'height', 'hidden'],
+        });
+    }
+    signal.addEventListener('abort', () => observer.disconnect(), {
+        once: true,
+    });
+    showSize();
+}
+
 function trapFocus(panel: HTMLElement, event: KeyboardEvent) {
     const targets = [
         ...panel.querySelectorAll<HTMLElement>(
-            'button:not([disabled]), input:not([disabled])',
+            'button:not([disabled]), input:not([disabled]), select:not([disabled])',
         ),
     ].filter((el) => el.getClientRects().length > 0);
     const first = targets.at(0);
@@ -120,6 +165,11 @@ export function createSettings(
         root,
         { ...options.audio },
         (next, changed) => options.onAudio(next, changed),
+        controller.signal,
+    );
+    bindResolution(
+        root,
+        (next) => options.onResolution(next),
         controller.signal,
     );
     button?.addEventListener(
