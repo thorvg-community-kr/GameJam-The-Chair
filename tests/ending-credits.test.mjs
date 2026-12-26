@@ -1107,3 +1107,14 @@ test('the preview registers a marker for every cut, the end and the title', () =
         previewScenes.some((item) => item.id === 'orbit-ending-credits-skip'),
     );
 });
+
+test('opaque credit cuts skip the hidden orbit backdrop and restore it on the next cut', () => {
+    for (const cut of ['shock', 'coworkers']) {
+        const t = creditAt(CREDIT_CUTS[cut] + 0.5);
+        assert.deepEqual(frame(t).commands, credits(t).commands);
+    }
+    for (const cut of ['pat', 'playlist']) {
+        const t = creditAt(CREDIT_CUTS[cut] + 0.5);
+        assert.ok(frame(t).commands.length > credits(t).commands.length);
+    }
+});

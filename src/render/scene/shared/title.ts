@@ -1,12 +1,13 @@
 import { translate } from '../../../i18n';
 import { SIGN_FONT } from '../../fonts';
 import { sprayPlume } from '../effects/spray';
-import { officeTint } from '../office/window-view';
+import { tintOffice } from '../office/window-view';
 import { drawWorld } from '../office/world';
+import { EDGE, softBeam } from '../opening/light';
 import { PathBuilder, push, radial, screenRect } from '../opening/shapes';
 
 import type { RenderCtx } from '../../context';
-import type { Vector } from '../../types';
+import type { Gradient, Vector } from '../../types';
 export const TITLE_SIGN = {
     left: 0.055,
     top: 0.73,
@@ -22,7 +23,7 @@ export function drawTitle(ctx: RenderCtx, time: number): void {
         VW: ctx.VW,
         scale: ctx.scale,
         vertical: ctx.vertical,
-        p: ctx.player,
+        player: ctx.player,
         state: ctx.state,
         t: ctx.t,
         wheel: ctx.wheel,
@@ -61,7 +62,7 @@ export function drawTitle(ctx: RenderCtx, time: number): void {
     }));
     ctx.commands = [];
     drawWorld(ctx);
-    afterHours(ctx);
+    tintOffice(ctx.commands, 1, 1);
     openDoor(ctx, time);
     speedLines(ctx, time);
     sprayPlume(ctx);
@@ -70,16 +71,6 @@ export function drawTitle(ctx: RenderCtx, time: number): void {
     titleWords(ctx);
     startSign(ctx, time);
     Object.assign(ctx, saved);
-}
-function afterHours(ctx: RenderCtx) {
-    const tint = officeTint(1);
-    ctx.beginLayer({
-        key: 'title-night',
-        blend: 'multiply',
-        opacity: tint.strength,
-    });
-    screenRect(ctx, tint.color);
-    ctx.endLayer();
 }
 function openDoor(ctx: RenderCtx, time: number) {
     const goal = ctx.GOAL;
@@ -107,23 +98,23 @@ function openDoor(ctx: RenderCtx, time: number) {
     ctx.beginLayer({
         key: 'title-door-spill',
         blend: 'screen',
-        blur: 8,
+        blur: 10.2,
+        blurAxis: 'x',
         opacity: 0.55 * pulse,
     });
-    ctx.gradientPolygon(
-        [
-            [goal - 27, foot],
-            [goal + 63, foot],
-            [goal + 190, ctx.F + 150],
-            [goal - 260, ctx.F + 150],
+    softBeam(ctx, {
+        start: [
+            ctx.screenPoint(goal - 27, foot),
+            ctx.screenPoint(goal + 63, foot),
         ],
-        ctx.gradientFill(0, foot, 0, ctx.F + 150, {
-            stops: [
-                [0, '#e9fff1'],
-                [1, '#9be7c000'],
-            ],
-        }),
-    );
+        end: [
+            ctx.screenPoint(goal - 260, ctx.F + 150),
+            ctx.screenPoint(goal + 190, ctx.F + 150),
+        ],
+        sigma: 8,
+        color: '#e9fff1',
+        fade: '#9be7c0',
+    });
     ctx.endLayer();
     ctx.rect(goal - 27, top + 8, 90, 190, '#f2fff6');
     ctx.polygon(
@@ -172,10 +163,10 @@ function laptopGlow(ctx: RenderCtx) {
 }
 function vignette(ctx: RenderCtx) {
     const r = Math.hypot(ctx.W, ctx.H) / 2;
-    ctx.beginLayer({ key: 'title-vignette', opacity: 0.7 });
     screenRect(
         ctx,
         radial(ctx, ctx.W * 0.62, ctx.H * 0.5, r, {
+            alpha: 0.7,
             stops: [
                 [0, '#0b0d1800'],
                 [0.5, '#0b0d1800'],
@@ -183,7 +174,6 @@ function vignette(ctx: RenderCtx) {
             ],
         }),
     );
-    ctx.endLayer();
 }
 function titleWords(ctx: RenderCtx) {
     const left = ctx.W * TITLE_SIGN.left;
@@ -224,29 +214,52 @@ function titleWords(ctx: RenderCtx) {
         });
     }
 }
+function signGlow(
+    ctx: RenderCtx,
+    { x, y, w, h }: { x: number; y: number; w: number; h: number },
+    glow: number,
+) {
+    const sigma = h * 0.35;
+    const left = x - h * 0.1 - sigma * 3;
+    const right = x + w + h * 0.1 + sigma * 3;
+    const top = y - h * 0.1;
+    const bottom = y + h * 1.1;
+    const stops: Gradient['stops'] = [];
+    for (const [i, outside] of EDGE.entries()) {
+        const t = (i * sigma) / (right - left);
+        const color = ctx.rgba('#5fd39a', 1 - outside);
+        stops.push([t, color], [1 - t, color]);
+    }
+    ctx.beginLayer({
+        key: 'title-sign-glow',
+        blend: 'add',
+        blur: sigma,
+        blurAxis: 'y',
+        opacity: 0.65 * glow,
+    });
+    push(ctx, {
+        kind: 'path',
+        points: [
+            [left, top],
+            [right, top],
+            [right, bottom],
+            [left, bottom],
+        ],
+        fill: {
+            from: [left, 0],
+            to: [right, 0],
+            stops: stops.sort(([a], [b]) => a - b),
+        },
+    });
+    ctx.endLayer();
+}
 function startSign(ctx: RenderCtx, time: number) {
     const x = ctx.W * TITLE_SIGN.left;
     const y = ctx.H * TITLE_SIGN.top;
     const w = ctx.W * TITLE_SIGN.width;
     const h = ctx.H * TITLE_SIGN.height;
     const glow = 0.75 + 0.25 * Math.sin(time * 3);
-    ctx.beginLayer({
-        key: 'title-sign-glow',
-        blend: 'add',
-        blur: h * 0.35,
-        opacity: 0.65 * glow,
-    });
-    push(
-        ctx,
-        roundRect(
-            x - h * 0.1,
-            y - h * 0.1,
-            w + h * 0.2,
-            h * 1.2,
-            h * 0.2,
-        ).command('#5fd39a'),
-    );
-    ctx.endLayer();
+    signGlow(ctx, { x, y, w, h }, glow);
     push(
         ctx,
         roundRect(x, y, w, h, h * 0.12).command('#557f78', {

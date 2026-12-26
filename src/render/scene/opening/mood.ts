@@ -1,19 +1,31 @@
+import { softBeam } from './light';
 import { linear, radial, screenRect } from './shapes';
-import { officeTint } from '../office/window-view';
+import { tintOffice } from '../office/window-view';
 
 import type { OpeningFrame } from './timeline';
 import type { RenderCtx } from '../../context';
 import type { Bounds } from '../../types';
-export function drawSunbeams(ctx: RenderCtx, frame: OpeningFrame): void {
+function drawSunbeams(
+    ctx: RenderCtx,
+    frame: OpeningFrame,
+    iris: Bounds | null,
+    color: string,
+): void {
     const strength = (1 - frame.dusk) * frame.lighting;
     if (strength <= 0) {
         return;
     }
     const F = ctx.F;
+    const clip = iris && {
+        ...iris,
+        left: iris.left - 21,
+        right: iris.right + 21,
+    };
     ctx.beginLayer({
         key: 'opening-sunbeams',
         blend: 'screen',
-        blur: 6,
+        blur: 6.7,
+        blurAxis: 'x',
         opacity: strength * 0.7,
     });
     for (
@@ -22,21 +34,17 @@ export function drawSunbeams(ctx: RenderCtx, frame: OpeningFrame): void {
         i++
     ) {
         const x = i * 235;
-        ctx.gradientPolygon(
-            [
-                [x + 30, 100],
-                [x + 200, 100],
-                [x + 380, F],
-                [x + 160, F],
+        softBeam(ctx, {
+            start: [
+                ctx.screenPoint(x + 30, 100),
+                ctx.screenPoint(x + 200, 100),
             ],
-            ctx.gradientFill(0, 100, 0, F, {
-                stops: [
-                    [0, '#ffc98a'],
-                    [1, '#ffc98a00'],
-                ],
-                alpha: 0.55,
-            }),
-        );
+            end: [ctx.screenPoint(x + 160, F), ctx.screenPoint(x + 380, F)],
+            sigma: 6,
+            color,
+            alpha: 0.55,
+            clip: clip ?? undefined,
+        });
     }
     ctx.endLayer();
 }
@@ -50,14 +58,8 @@ export function drawOfficeLight(
     if (lighting <= 0) {
         return;
     }
-    const tint = officeTint(dusk);
-    ctx.beginLayer({
-        key: 'opening-dusk',
-        blend: 'multiply',
-        opacity: lighting * tint.strength,
-    });
-    screenRect(ctx, tint.color, iris);
-    ctx.endLayer();
+    const color = tintOffice(ctx.commands, dusk, lighting);
+    drawSunbeams(ctx, frame, iris, color);
     const p = ctx.player;
     if (dusk > 0) {
         const [lx, ly] = ctx.screenPoint(p.x + 44, p.y - 46);
@@ -77,10 +79,7 @@ export function drawOfficeLight(
                     [1, '#2a3b6000'],
                 ],
             }),
-            intersect(
-                { left: lx - r, top: ly - r, right: lx + r, bottom: ly + r },
-                iris,
-            ),
+            iris,
         );
         ctx.endLayer();
     }
@@ -101,16 +100,6 @@ export function drawOfficeLight(
             iris,
         );
     }
-}
-function intersect(a: Bounds, b: Bounds | null): Bounds {
-    return b
-        ? {
-              left: Math.max(a.left, b.left),
-              top: Math.max(a.top, b.top),
-              right: Math.min(a.right, b.right),
-              bottom: Math.min(a.bottom, b.bottom),
-          }
-        : a;
 }
 export function drawChairMood(ctx: RenderCtx, frame: OpeningFrame): void {
     if (frame.hum > 0) {

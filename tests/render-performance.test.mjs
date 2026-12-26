@@ -6,6 +6,7 @@ const {
     createGame,
     createRenderCtx,
     drawSky,
+    drawTitle,
     drawRooftop,
     puffCloud,
     CLOUD_TONES,
@@ -13,6 +14,7 @@ const {
 } = await loadSource(`
     export { createGame } from './src/game/game';
     export { createRenderCtx } from './tests/support/render-context';
+    export { drawTitle } from './src/render/scene/shared/title';
     export { drawSky } from './src/render/scene/sky';
     export { drawRooftop } from './src/render/scene/rooftop';
     export { puffCloud, CLOUD_TONES } from './src/render/scene/shared/cloud-art';
@@ -134,4 +136,29 @@ test('retained groups build local geometry once and move it with an absolute Sce
         first.layer.retained.transform,
         'camera movement changes only the Scene matrix',
     );
+});
+
+test('title glows stop at their radii while the vignette covers the corners', () => {
+    const ctx = stageContext(1);
+    drawTitle(ctx, 1);
+    const glows = ctx.commands.filter(
+        (cmd) => cmd.layer?.blend === 'add' && cmd.fill?.radius,
+    );
+    assert.equal(glows.length, 3);
+    for (const { points, fill } of glows) {
+        assert.equal(fill.stops.at(-1)[1][3], 0);
+        const [cx, cy] = fill.from;
+        for (const [x, y] of points) {
+            assert.ok(Math.abs(x - cx) <= fill.radius + 1e-6);
+            assert.ok(Math.abs(y - cy) <= fill.radius + 1e-6);
+        }
+    }
+    const vignette = ctx.commands.find(
+        (cmd) =>
+            cmd.fill?.radius &&
+            cmd.fill.stops.at(-1)[1][3] === Math.round(0xf0 * 0.7),
+    );
+    assert.ok(vignette);
+    assert.equal(vignette.layer, undefined);
+    assert.ok(vignette.points.some(([x]) => x <= 0));
 });

@@ -606,11 +606,10 @@ export function satelliteGlare(
             radius,
             stops: [
                 [0, ctx.rgba('#ffffff', alpha)],
-                [0.35, ctx.rgba(WARM, alpha * 0.4)],
-                [1, ctx.rgba(PALE, 0)],
+                [0.35, ctx.rgba('#fff8e3', alpha * 0.4)],
+                [1, ctx.rgba('#fff3d8', 0)],
             ],
         },
-        layer: { key: 'orbit-satellite-light-glare', blend: 'screen' },
     });
 }
 const WARN = 140;

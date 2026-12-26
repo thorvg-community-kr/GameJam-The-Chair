@@ -1,4 +1,4 @@
-import { creditCut, creditsKeepSpecks, drawCredits } from './credits';
+import { creditCut, drawCredits } from './credits';
 import { earthHorizonDip, earthSkyBottom, orbitEarth } from './earth';
 import { endingLaptopScreen, endingNebula } from './ending';
 import { ORBIT_ENDING } from './ending-timeline';
@@ -9,7 +9,7 @@ import { endingChair } from '../sky/ending-art';
 
 import type { EarthCamera } from './earth';
 import type { OrbitEndingState } from './ending';
-import type { EpilogueShot } from './epilogue-staging';
+import type { EpilogueShot, EpilogueStage } from './epilogue-staging';
 import type { RenderCtx } from '../../context';
 import type { LayerSpec, Vector } from '../../types';
 import type { Point3, SkyFraming, SkyProjection } from '../shared/projection';
@@ -124,7 +124,31 @@ export function drawEpilogue(
     if (!ending.epilogue) {
         return;
     }
-    const stage = stageEpilogue(ending.epilogue);
+    const cut = creditCut(ending.t)?.cut;
+    // The office and the commuter lobby paint opaque backgrounds.
+    if (cut !== 'shock' && cut !== 'coworkers') {
+        drawStage(
+            ctx,
+            ending,
+            travel,
+            stageEpilogue(ending.epilogue),
+            !cut || cut === 'badges',
+        );
+    }
+    if (ending.epilogue.cut === 'wide') {
+        drawCredits(ctx, ending.t);
+        fadeToTitle(ctx, ending.t);
+        return;
+    }
+    fadeUp(ctx, ending.t);
+}
+function drawStage(
+    ctx: RenderCtx,
+    ending: OrbitEndingState,
+    travel: number,
+    stage: EpilogueStage,
+    showFigures: boolean,
+) {
     const { shot } = stage;
     const framing = {
         zoom: shot.zoom * (1 + stage.punch),
@@ -133,16 +157,14 @@ export function drawEpilogue(
         offsetX: (shot.offsetX ?? 0) * ctx.W,
     };
     backdrop(ctx, travel, shot, framing);
+    if (!showFigures) {
+        return;
+    }
     const base = createSkyProjection(ctx.W, ctx.H, shot.orbit, {
         ...framing,
         distance: shot.distance,
         eyeY: 15 + shot.lift,
     });
-    // During the credits each cut stages its own figures over the same earth.
-    const figures =
-        !creditCut(ending.t) || creditsKeepSpecks(ending.t)
-            ? stage.figures
-            : [];
     const [fx, fy, fz] = shot.focus;
     const toFocus = ([x, y, z]: Point3): Point3 => [
         x - fx,
@@ -155,7 +177,7 @@ export function drawEpilogue(
         distance: shot.distance,
         eyeY: 15 + shot.lift,
     });
-    figures.forEach((pose, i) => {
+    stage.figures.forEach((pose, i) => {
         const view =
             i === stage.front ? placedProjection(near, toFocus) : world;
         endingChair(view, 0, 0, 0, {
@@ -183,12 +205,6 @@ export function drawEpilogue(
     if (stage.star) {
         impactStar(ctx, world.project(stage.star.at), stage.star.k);
     }
-    if (ending.epilogue.cut === 'wide') {
-        drawCredits(ctx, ending.t);
-        fadeToTitle(ctx, ending.t);
-        return;
-    }
-    fadeUp(ctx, ending.t);
 }
 function blackOut(ctx: RenderCtx, black: number) {
     if (black <= 0) {
