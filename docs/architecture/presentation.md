@@ -17,6 +17,25 @@ DOM은 집중력, 메뉴, 터치 컨트롤, 종료 panel처럼 조작과 접근�
 
 장면 함수는 `RenderCtx`의 polygon, path, gradient, layer helper를 호출합니다. helper는 화면 좌표의 `DrawCommand[]`를 만듭니다. `paint()`는 명령을 ThorVG `Shape`와 `Scene`으로 변환하고 `Canvas.update().render()`를 실행합니다.
 
+### ThorVG raster size
+
+Camera positions, text layout and input remain in CSS pixels. The root ThorVG
+`Scene` maps those coordinates to the backing buffer. WebCanvas DPR scaling is
+disabled because the root already applies it. The F3 panel reports the actual
+raster size and its ratio to the CSS width.
+
+- WebGL uses the WebCanvas DPR curve up to 1800 physical pixels wide. The title
+  and opening share a 1440 pixel cap through all six iris transitions.
+- Software rendering starts with an 800 pixel cap. Four consecutive paints over
+  14 ms lower the cap one step. Ninety consecutive paints under 7 ms raise it
+  one step. The available caps are 640, 800 and 1000 pixels. A size change takes
+  effect before the next paint so resizing never clears a completed frame.
+
+These limits trade some sharpness on large displays for less work in blur,
+blend and mask buffers. Check both `?renderer=gl` and `?renderer=sw` when tuning
+them. Measure browser frame intervals as well as CPU paint time because WebGL
+submits work asynchronously.
+
 ## ThorVG 사용 범위
 
 게임 장면은 다음 ThorVG 기능을 사용합니다.
@@ -52,7 +71,7 @@ A `kind: 'group'` command wraps every command, text and layer up to its closing 
 
 ### Incremental cutscene updates
 
-The opening and the parked orbit ending opt into incremental ThorVG updates.
+The title, opening and parked orbit ending opt into incremental ThorVG updates.
 The paint pool keeps each Scene and compares path coordinates, paint, text,
 Lottie properties, filters, clipping, and masks with its last applied values.
 Only changed properties cross into ThorVG. Coordinate snapshots store numbers

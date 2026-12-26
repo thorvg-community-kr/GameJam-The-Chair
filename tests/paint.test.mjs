@@ -816,3 +816,20 @@ test('a layer inside a group that drops its mask is replaced inside the group Sc
     assert.equal(group.children.length, 1);
     assert.notEqual(group.children[0], masked);
 });
+
+test('reordering layers keeps the raster transform on the canvas root', () => {
+    const { TVG, canvas } = fakeThorvg();
+    const ctx = createRenderCtx({});
+    Object.assign(ctx, { W: 400, H: 300 });
+    const pool = createPaintPool();
+    const root = new TVG.Scene();
+    pool.root = root;
+    canvas.add(root);
+    frame(ctx, 2, 3);
+    paint(ctx, TVG, canvas, pool);
+    assert.equal(root.children.length, 2);
+    frame(ctx, 0, 4);
+    paint(ctx, TVG, canvas, pool);
+    assert.deepEqual(canvas.paints, [root]);
+    assert.deepEqual(root.children, [pool.top[0].scene]);
+});

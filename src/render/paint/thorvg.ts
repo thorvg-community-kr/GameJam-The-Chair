@@ -55,6 +55,7 @@ type GroupSlot = {
 };
 const PX_TO_PT = 72 / 96;
 export type PaintPool = {
+    root: Scene | null;
     top: TopBucket[];
     texts: TextSlot[];
     layers: Map<string, LayerSlot>;
@@ -65,6 +66,7 @@ export type PaintPool = {
 };
 export function createPaintPool(): PaintPool {
     return {
+        root: null,
         top: [],
         texts: [],
         layers: new Map(),
@@ -920,19 +922,20 @@ export function paintThorvg(
     const env: PaintEnv = { ctx, tvg, pool, stats, next: new Map() };
     dropStale(pool, pool, items, '');
     const signature = paintOrder(env, pool, items, '');
-    // Empty the canvas before adding children: ThorVG 1.1.3 crashes if such a
-    // scene is then removed.
+    // Detach scenes before adding children. ThorVG 1.1.3 can crash when
+    // removing a scene after its children have changed.
+    const root = pool.root ?? canvas;
     const reorder = signature !== pool.signature;
     if (reorder) {
         pool.signature = '';
-        canvas.remove();
+        root.remove();
     }
     if (stats) {
         stats.topShapes = stats.poolTop = 0;
     }
     const synced = syncItems(env, pool, items, '');
     if (reorder) {
-        attach(canvas, pool, synced);
+        attach(root, pool, synced);
         // Commit the signature only after success so a failed rebuild is
         // retried.
         pool.signature = signature;

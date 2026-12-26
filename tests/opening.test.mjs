@@ -329,6 +329,11 @@ test('clock frames use one ThorVG mask, trims, clips and blur', () => {
     );
 
     const wide = render(B.riderOvertime - 0.1);
+    assert.ok(wide.frame.iris > 0 && wide.frame.iris < 1);
+    assert.ok(
+        !wide.commands.some((c) => c.kind === 'group'),
+        'a fully open viewport needs no iris mask',
+    );
     const covered = new Set(
         wide.commands
             .filter((c) => c.layer?.key?.startsWith('opening-clock-'))

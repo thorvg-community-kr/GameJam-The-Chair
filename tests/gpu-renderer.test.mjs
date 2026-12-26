@@ -3,8 +3,14 @@ import test from 'node:test';
 
 import { loadSource } from './support/load.mjs';
 
-const { chooseRenderer, isSoftwareGl, createGpuTimer } = await loadSource(`
-    export { chooseRenderer, isSoftwareGl } from './src/render/backend';
+const {
+    chooseRenderer,
+    isSoftwareGl,
+    rasterSize,
+    SoftwareRasterBudget,
+    createGpuTimer,
+} = await loadSource(`
+    export { chooseRenderer, isSoftwareGl, rasterSize, SoftwareRasterBudget } from './src/render/backend';
     export { createGpuTimer } from './src/render/gpu-timer';
 `);
 
@@ -142,4 +148,40 @@ test('GPU timer drops results after a disjoint event and stops queuing when the 
     timer.end();
     timer.dispose();
     assert.equal(gl.queries.size, 0);
+});
+
+test('raster budget preserves the viewport aspect and keeps smaller WebCanvas scales', () => {
+    assert.deepEqual(rasterSize(1440, 734, 2, 1800), {
+        width: 1800,
+        height: 918,
+    });
+    assert.deepEqual(rasterSize(400, 204, 2, 1800), {
+        width: 700,
+        height: 357,
+    });
+    assert.deepEqual(rasterSize(800, 408, 1, 1000), {
+        width: 800,
+        height: 408,
+    });
+    assert.deepEqual(rasterSize(1, 1, 1, 640), { width: 1, height: 1 });
+});
+
+test('software rendering resists isolated stalls and recovers only with sustained headroom', () => {
+    const budget = new SoftwareRasterBudget();
+    const frames = (ms, n) => {
+        for (let i = 0; i < n; i++) {
+            budget.record(ms);
+        }
+        return budget.width;
+    };
+    assert.equal(budget.width, 800);
+    assert.equal(frames(40, 3), 800);
+    assert.equal(frames(10, 1), 800);
+    assert.equal(frames(15, 3), 800);
+    assert.equal(frames(15, 1), 640);
+    assert.equal(frames(30, 100), 640);
+    assert.equal(frames(6, 89), 640);
+    assert.equal(frames(11, 10), 640);
+    assert.equal(frames(6, 90), 800);
+    assert.equal(frames(5, 180), 1000);
 });

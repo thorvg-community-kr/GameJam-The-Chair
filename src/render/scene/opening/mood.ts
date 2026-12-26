@@ -77,10 +77,7 @@ export function drawOfficeLight(
                     [1, '#2a3b6000'],
                 ],
             }),
-            intersect(
-                { left: lx - r, top: ly - r, right: lx + r, bottom: ly + r },
-                iris,
-            ),
+            iris,
         );
         ctx.endLayer();
     }
@@ -101,16 +98,6 @@ export function drawOfficeLight(
             iris,
         );
     }
-}
-function intersect(a: Bounds, b: Bounds | null): Bounds {
-    return b
-        ? {
-              left: Math.max(a.left, b.left),
-              top: Math.max(a.top, b.top),
-              right: Math.min(a.right, b.right),
-              bottom: Math.min(a.bottom, b.bottom),
-          }
-        : a;
 }
 export function drawChairMood(ctx: RenderCtx, frame: OpeningFrame): void {
     if (frame.hum > 0) {

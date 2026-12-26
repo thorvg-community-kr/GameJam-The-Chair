@@ -1,3 +1,4 @@
+import { rasterSize, SoftwareRasterBudget } from './backend';
 import { gameplayCamera } from './camera';
 import { createRenderCtx, createRenderResources } from './context';
 import { deathShotBurst, deathShotCloseness, DEATH_SHOT } from './death-shot';
@@ -32,6 +33,8 @@ import type { Locale } from '../i18n';
 import type { Canvas, ThorVGNamespace } from '@thorvg/webcanvas';
 export const VIEW_WIDTH = 1000;
 export const VIEW_HEIGHT = 510;
+const GL_WIDTH = 1800;
+const GL_INTRO_WIDTH = 1440;
 const HEAD: [number, number] = [4, -74];
 const EYES: [number, number] = [9, -83];
 export function createRenderer(
@@ -128,6 +131,9 @@ class RendererRuntime {
     } | null;
     private closeUpAge!: number;
     private pool!: PaintPool;
+    private software: SoftwareRasterBudget | null = null;
+    private rasterLimit = GL_INTRO_WIDTH;
+    private pixelRatio = devicePixelRatio || 1;
     private TVG!: ThorVGNamespace | null;
     private tvg!: Canvas | null;
     private renderer!: string;
@@ -190,11 +196,47 @@ class RendererRuntime {
         this.viewport.vertical =
             Math.max(0, this.viewport.H / this.viewport.scale - VIEW_HEIGHT) *
             0.7;
-        this.viewport.dpr = Math.min(devicePixelRatio || 1, 2);
+        this.pixelRatio = devicePixelRatio || 1;
+        this.viewport.dpr = Math.min(this.pixelRatio, 2);
         this.base.width = Math.round(this.viewport.W * this.viewport.dpr);
         this.base.height = Math.round(this.viewport.H * this.viewport.dpr);
-        this.tvg?.resize(this.viewport.W, this.viewport.H);
+        this.resizeRaster();
     };
+    private raster() {
+        const { W, H } = this.viewport;
+        return rasterSize(W, H, this.pixelRatio, this.rasterLimit);
+    }
+    private resizeRaster() {
+        if (!this.tvg) {
+            return;
+        }
+        const raster = this.raster();
+        if (
+            this.cn.width !== raster.width ||
+            this.cn.height !== raster.height
+        ) {
+            this.tvg.resize(raster.width, raster.height);
+        }
+        this.fitRaster(raster);
+    }
+    private fitRaster(raster: { width: number; height: number }) {
+        const { W, H } = this.viewport;
+        // WebCanvas sets inline CSS dimensions on every resize. Keep layout
+        // and camera coordinates in CSS pixels and scale only the root Scene.
+        this.cn.style.width = '100%';
+        this.cn.style.height = '100%';
+        this.pool.root?.transform({
+            e11: raster.width / W,
+            e12: 0,
+            e13: 0,
+            e21: 0,
+            e22: raster.height / H,
+            e23: 0,
+            e31: 0,
+            e32: 0,
+            e33: 1,
+        });
+    }
     private draw = (
         next: GameSnapshot,
         effects: EffectsState,
@@ -335,10 +377,18 @@ class RendererRuntime {
             if (!this.root.isConnected) {
                 return;
             }
+            if (thorvgRenderer() === 'sw') {
+                this.software = new SoftwareRasterBudget();
+                this.rasterLimit = this.software.width;
+            }
+            const raster = this.raster();
             this.tvg = new this.TVG.Canvas(this.cn, {
-                width: this.viewport.W,
-                height: this.viewport.H,
+                ...raster,
+                enableDevicePixelRatio: false,
             });
+            this.pool.root = new this.TVG.Scene();
+            this.tvg.add(this.pool.root);
+            this.fitRaster(raster);
             this.resources.textWidth = thorvgTextWidth(this.TVG);
             this.renderer = 'thorvg';
             this.cn.hidden = false;
@@ -382,11 +432,37 @@ class RendererRuntime {
             resetRenderStats(this.stats);
             this.stats.buildMs = performance.now() - buildStart;
         }
+        const intro = title || !!opening;
+        this.prepareRaster(intro);
+        this.paintFrame(ctx, intro || ctx.state.orbit?.phase === 'parked');
+        return {
+            cam: ctx.cam,
+            scale: ctx.scale,
+            vertical: ctx.vertical,
+            width: ctx.W,
+        };
+    }
+    private prepareRaster(intro: boolean) {
+        // Keep one size through all six iris transitions to avoid reallocating
+        // the surface as each mask opens and closes.
+        const limit =
+            this.software?.width ?? (intro ? GL_INTRO_WIDTH : GL_WIDTH);
+        if (
+            limit !== this.rasterLimit ||
+            this.pixelRatio !== (devicePixelRatio || 1)
+        ) {
+            this.rasterLimit = limit;
+            this.pixelRatio = devicePixelRatio || 1;
+            this.resizeRaster();
+        }
+    }
+    private paintFrame(ctx: RenderCtx, incremental: boolean) {
+        const paintStart = this.software ? performance.now() : 0;
         const timing = this.stats ? this.gpuTiming() : null;
         const timed = timing?.begin() ?? false;
         try {
             paint(ctx, this.TVG, this.tvg, this.pool, {
-                incremental: incrementalCutscene(ctx, opening),
+                incremental,
                 stats: this.stats ?? undefined,
                 overrides: this.overrides ?? undefined,
             });
@@ -395,15 +471,10 @@ class RendererRuntime {
                 timing!.end();
             }
         }
+        this.software?.record(performance.now() - paintStart);
         if (this.stats && timing) {
             this.stats.gpuMs = timing.collect();
         }
-        return {
-            cam: ctx.cam,
-            scale: ctx.scale,
-            vertical: ctx.vertical,
-            width: ctx.W,
-        };
     }
     api() {
         return {
@@ -463,7 +534,7 @@ class RendererRuntime {
                 ? {
                       width: this.cn.width,
                       height: this.cn.height,
-                      dpr: this.tvg.dpr,
+                      dpr: this.cn.width / this.viewport.W,
                   }
                 : {
                       width: this.base.width,
@@ -478,11 +549,4 @@ class RendererRuntime {
         this.gpuTimer = null;
         this.tvg?.destroy();
     };
-}
-
-function incrementalCutscene(
-    ctx: RenderCtx,
-    opening: OpeningFrame | undefined,
-): boolean {
-    return !!opening || ctx.state.orbit?.phase === 'parked';
 }

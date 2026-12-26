@@ -32,8 +32,13 @@ export {
  */
 export function drawOpening(ctx: RenderCtx, frame: OpeningFrame): void {
     ctx.commands = [];
+    const hole = irisHole(ctx, frame);
+    if (hole && coversViewport(ctx, hole)) {
+        drawOffice(ctx, frame, null);
+        drawBubbles(ctx, frame);
+        return;
+    }
     const clockShown = frame.iris !== null && frame.iris < 1;
-    const hole = clockShown ? irisHole(ctx, frame) : null;
     let clock: DrawCommand[] = [];
     if (clockShown) {
         drawClock(ctx, frame);
@@ -52,6 +57,11 @@ export function drawOpening(ctx: RenderCtx, frame: OpeningFrame): void {
     if (frame.shot === 'office') {
         drawBubbles(ctx, frame);
     }
+}
+function coversViewport(ctx: RenderCtx, hole: IrisHole) {
+    const dx = Math.max(hole.x, ctx.W - hole.x);
+    const dy = Math.max(hole.y, ctx.H - hole.y);
+    return hole.r >= Math.hypot(dx, dy) + 2;
 }
 /** The on-screen square around the iris; nothing outside it shows. */
 function irisBox(ctx: RenderCtx, hole: IrisHole): Bounds {

@@ -172,10 +172,10 @@ function laptopGlow(ctx: RenderCtx) {
 }
 function vignette(ctx: RenderCtx) {
     const r = Math.hypot(ctx.W, ctx.H) / 2;
-    ctx.beginLayer({ key: 'title-vignette', opacity: 0.7 });
     screenRect(
         ctx,
         radial(ctx, ctx.W * 0.62, ctx.H * 0.5, r, {
+            alpha: 0.7,
             stops: [
                 [0, '#0b0d1800'],
                 [0.5, '#0b0d1800'],
@@ -183,7 +183,6 @@ function vignette(ctx: RenderCtx) {
             ],
         }),
     );
-    ctx.endLayer();
 }
 function titleWords(ctx: RenderCtx) {
     const left = ctx.W * TITLE_SIGN.left;
